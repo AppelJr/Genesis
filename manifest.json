@@ -1,1 +1,19 @@
-{}
+{
+  "repo": "AppelJr/Genesis",
+  "layer": "origin",
+  "role": "Genesis routes; never invents authority",
+  "downstream": ["GateOne (weighs)", "Sovereignty-AI-Gate (executes)", "Evidence (records)"],
+  "modules": ["scar-ledger", "task-envelope", "decide-route"],
+  "branch_discipline": "dedicated branches per AI; PRs only; no direct push to main",
+  "seed_sha256": "65c7a6a6cdb394fa5a797ee03c007437d6a589511374ef59c40f75a1ccfe361e",
+  "offline_first": true,
+  "provider_neutral": true,
+  "genesis_event": {
+    "seq": 0,
+    "ts": "2026-10-19T19:14:00Z",
+    "kind": "genesis.created",
+    "actor": "human",
+    "event_hash": "65c7a6a6cdb394fa5a797ee03c007437d6a589511374ef59c40f75a1ccfe361e",
+    "prev": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}

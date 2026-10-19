@@ -1,0 +1,14 @@
+{
+  "seq": 0,
+  "ts": "2026-10-19T19:14:00Z",
+  "kind": "genesis.created",
+  "actor": "human",
+  "payload": {
+    "repo": "AppelJr/Genesis",
+    "seed": "sovereignty-one:genesis:origin-layer:v0",
+    "modules": ["scar-ledger", "task-envelope", "decide-route"],
+    "smoke_tests": "passed"
+  },
+  "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+  "event_hash": "65c7a6a6cdb394fa5a797ee03c007437d6a589511374ef59c40f75a1ccfe361e"
+}

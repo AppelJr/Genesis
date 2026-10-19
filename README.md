@@ -11,8 +11,33 @@ Every TaskEnvelope, route request, and model invocation originates here as a Gen
 - SCAR-hashed from commit zero
 - Fail-closed: malformed envelopes rejected, never silently repaired
 
-## Seed
+## Seed provenance (separated digests)
 
-- Seed string: `sovereignty-one:genesis:origin-layer:v0`
-- Seed SHA-256: `65c7a6a6cdb394fa5a797ee03c007437d6a589511374ef59c40f75a1ccfe361e`
-- Timestamp: 2026-10-19T19:14:00Z
+| Label | Algorithm | Value |
+|---|---|---|
+| Seed string | literal | `sovereignty-one:genesis:origin-layer:v0` |
+| Seed digest | SHA-256 of seed string | `11f6ee3af76fd96e05b6ef3b786395e37c288c26f22f6bc7c4dfd4f693a5ad6a` |
+| Genesis event hash | SHA-256 of `prev \|\| canon(full event body)` | `76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764` |
+| Timestamp | ISO-8601 | `2026-10-19T19:14:00Z` |
+
+Do not conflate seed digest with event hash. They are different values for different purposes.
+
+## Authorization contract
+
+`decide_route` requires ALL of:
+
+- `approval_id` (non-empty string)
+- `actor_id` (non-empty string)
+- `policy_epoch` (non-negative int)
+- `expires_at` (non-empty string)
+- `scope` (non-empty list of strings)
+
+Unknown constraint keys are rejected. Empty constraints are rejected. A field like `{"signed": true}` alone is **never** sufficient.
+
+## SCAR integrity
+
+`event_hash` covers `seq`, `ts`, `kind`, `actor`, `payload`, and `prev`. Metadata tampering is detectable by `verify()`.
+
+## Status
+
+Remediation against read-only audit G01–G06 in progress on `grok-branch`. Not security-approved until adversarial tests pass and gates are re-audited.

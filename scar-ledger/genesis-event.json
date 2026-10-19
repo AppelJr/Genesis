@@ -6,9 +6,9 @@
   "payload": {
     "repo": "AppelJr/Genesis",
     "seed": "sovereignty-one:genesis:origin-layer:v0",
-    "modules": ["scar-ledger", "task-envelope", "decide-route"],
-    "smoke_tests": "passed"
+    "seed_digest": "11f6ee3af76fd96e05b6ef3b786395e37c288c26f22f6bc7c4dfd4f693a5ad6a",
+    "modules": ["scar-ledger", "task-envelope", "decide-route"]
   },
   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
-  "event_hash": "65c7a6a6cdb394fa5a797ee03c007437d6a589511374ef59c40f75a1ccfe361e"
+  "event_hash": "76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764"
 }

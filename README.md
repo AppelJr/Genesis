@@ -1,3 +1,4 @@
+[![Genesis CI](https://github.com/AppelJr/Genesis/actions/workflows/genesis-ci.yml/badge.svg)](https://github.com/AppelJr/Genesis/actions/workflows/genesis-ci.yml)
 # Genesis
 
 Origin layer of the Sovereignty stack.

@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import base64
 import json
-from dataclasses import dataclass, asdict, replace
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from types import MappingProxyType
 from typing import Any, Callable
 
 from blake3 import blake3
@@ -35,8 +38,37 @@ REQUIRED_FIELDS = (
 
 def _canon(obj: Any) -> bytes:
     return json.dumps(
-        obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        obj,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
     ).encode("utf-8")
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        frozen = {}
+        for key, item in value.items():
+            if not isinstance(key, str) or not key:
+                raise ValueError("constraint mapping keys must be non-empty strings")
+            frozen[key] = _freeze(item)
+        return MappingProxyType(frozen)
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(item) for item in value)
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    raise ValueError(f"constraints contain a non-JSON value: {type(value).__name__}")
+
+
+def _thaw(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True)
@@ -46,18 +78,18 @@ class TaskEnvelope:
     actor: str
     intent: str
     target: str
-    constraints: dict
+    constraints: Mapping[str, Any]
     parent_hash: str
     approval_id: str | None = None
     signature_b64: str | None = None
 
     def __post_init__(self) -> None:
-        for field in ("envelope_id", "ts", "actor", "intent", "target", "parent_hash"):
-            value = getattr(self, field)
+        for field_name in ("envelope_id", "ts", "actor", "intent", "target", "parent_hash"):
+            value = getattr(self, field_name)
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{field} required")
-        if not isinstance(self.constraints, dict):
-            raise ValueError("constraints must be dict")
+                raise ValueError(f"{field_name} required")
+        if not isinstance(self.constraints, Mapping):
+            raise ValueError("constraints must be a mapping")
         if len(self.parent_hash) != 128:
             raise ValueError("parent_hash must be 128-hex BLAKE3-512")
         try:
@@ -72,6 +104,7 @@ class TaskEnvelope:
             not isinstance(self.signature_b64, str) or not self.signature_b64.strip()
         ):
             raise ValueError("signature_b64 must be non-empty when supplied")
+        object.__setattr__(self, "constraints", _freeze(self.constraints))
 
     @property
     def schema_version(self) -> str:
@@ -96,7 +129,7 @@ class TaskEnvelope:
             "actor": self.actor,
             "intent": self.intent,
             "target": self.target,
-            "constraints": self.constraints,
+            "constraints": _thaw(self.constraints),
             "parent_hash": self.parent_hash,
             "approval_id": self.approval_id,
         }
@@ -116,12 +149,22 @@ class TaskEnvelope:
         return replace(self, signature_b64=base64.b64encode(signature).decode("ascii"))
 
     def to_dict(self) -> dict:
-        document = asdict(self)
-        document["schema_version"] = SCHEMA_VERSION
-        document["hash_algorithm"] = HASH_ALGORITHM
-        document["signature_algorithm"] = SIGNATURE_ALGORITHM
-        document["digest"] = self.digest()
+        document = {
+            "envelope_id": self.envelope_id,
+            "ts": self.ts,
+            "actor": self.actor,
+            "intent": self.intent,
+            "target": self.target,
+            "constraints": _thaw(self.constraints),
+            "parent_hash": self.parent_hash,
+            "approval_id": self.approval_id,
+            "signature_b64": self.signature_b64,
+            "schema_version": SCHEMA_VERSION,
+            "hash_algorithm": HASH_ALGORITHM,
+            "signature_algorithm": SIGNATURE_ALGORITHM,
+            "digest": self.digest(),
+        }
         return document
 
     def to_json(self) -> str:
-        return json.dumps(self.to_dict(), indent=2, sort_keys=True)
+        return json.dumps(self.to_dict(), indent=2, sort_keys=True, ensure_ascii=False)

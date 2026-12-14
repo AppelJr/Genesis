@@ -39,6 +39,7 @@ jobs:
             continue
           json.loads(path.read_text(encoding="utf-8"))
           print(f"VALID {path}")
-          PY
+          fi
       - name: Run Genesis test suite
         run: python -m pytest
+           PY

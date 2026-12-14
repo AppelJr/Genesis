@@ -56,4 +56,4 @@ jobs:
           PY
 
       - name: Run Genesis test suite
-        run: python -m pytest -q
+        run: python -m pytest -q --import-mode=importlib

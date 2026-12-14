@@ -18,7 +18,7 @@ Every TaskEnvelope, route request, and model invocation originates here as a Gen
 |---|---|---|
 | Seed string | literal | `sovereignty-one:genesis:origin-layer:v0` |
 | Seed digest | SHA-256 of seed string | `11f6ee3af76fd96e05b6ef3b786395e37c288c26f22f6bc7c4dfd4f693a5ad6a` |
-| Genesis event hash | SHA-256 of `prev \\|
+| Genesis event hash | SHA-256 of `prev || canon(full event body)` | `76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764` |
 | Timestamp | ISO-8601 | `2026-10-19T19:14:00Z` |
 
 Do not conflate seed digest with event hash. They are different values for different purposes.

@@ -20,7 +20,7 @@ def _make(**kw):
 def test_digest_stable():
     e = _make()
     assert e.digest() == e.digest()
-    assert len(e.digest()) == 64
+    assert len(e.digest()) == 128
 
 
 def test_frozen_rejects_mutation():

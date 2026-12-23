@@ -29,6 +29,6 @@ def route_genesis_envelope(envelope: TaskEnvelope) -> GenesisHandoff:
         envelope_id=envelope.envelope_id,
         intent=envelope.intent,
         target=envelope.target,
-        constraints=dict(envelope.constraints),
+        constraints=envelope.to_dict()["constraints"],
     )
     return GenesisHandoff(envelope=envelope, decision=decision)

@@ -8,7 +8,7 @@
     "council": "evaluation only; never authorization",
     "honeypot": "isolated deception sensor; no production credentials or trusted data",
     "watchdog": "independent read-only health/integrity monitor",
-    "scar": "New GateOne and DevAssist SCAR events use BLAKE3-512. Existing SHA3-512 records are read/verified as legacy and never rewritten. GitSovereign repository-operation evidence uses its BLAKE3-512 integrity chain. ULPA SHA-256 accounting remains a separate ledger and is not a SCAR replacement.",
+    "scar": "New GateOne and DevAssist420 SCAR events use BLAKE3-512. Existing SHA3-512 records are read/verified as legacy and never rewritten. GitSovereign repository-operation evidence uses its BLAKE3-512 integrity chain. ULPA SHA-256 accounting remains a separate ledger and is not a SCAR replacement.",
     "network": "LOCAL/HYBRID/ONLINE only through explicit policy and per-lane egress allowlist",
     "promotion": "agent branch -> review -> Collaboration -> validation -> owner-approved main/release"
   },

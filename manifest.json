@@ -39,5 +39,6 @@
   "seed_digest_algorithm": "SHA-256 (historical origin manifest seed only)",
   "genesis_event_hash_algorithm": "SHA-256 (historical origin event only)",
   "risk_engine_task_digest": "Exact Genesis v3 BLAKE3-512 digest passed through unchanged; Risk Engine does not recompute or reserialize the envelope",
-  "risk_engine_target_binding": "Genesis v3 target is passed unchanged to RiskAssessmentRequest.target_id and owner-approval evidence"
+  "risk_engine_target_binding": "Genesis v3 target is passed unchanged to RiskAssessmentRequest.target_id and owner-approval evidence",
+  "risk_engine_owner_approval_profile": "SOVEREIGNTY-OWNER-APPROVAL-V2; ML-DSA-87 primary plus Ed25519 companion; verified evidence only; GateOne remains final authority"
 }

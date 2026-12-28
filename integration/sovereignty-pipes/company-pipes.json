@@ -272,7 +272,8 @@
     "risk_engine_task_digest": "BLAKE3-512_EXACT_GENESIS_V3_DIGEST_PASSTHROUGH_NO_REHASH",
     "yaml_yml_workflow_file_integrity": "SHA-256_EXACT_BYTES_ONLY",
     "ulpa_legacy_unversioned_blake3": "READ_VERIFY_ONLY",
-    "ulpa_legacy_unversioned_sha256": "READ_VERIFY_ONLY_NO_NEW_APPENDS"
+    "ulpa_legacy_unversioned_sha256": "READ_VERIFY_ONLY_NO_NEW_APPENDS",
+    "gitsov_ssdf_watchdog_event": "BLAKE3-256"
   },
   "signature_profiles": {
     "gateone_authorization_receipt": "ML-DSA-87",

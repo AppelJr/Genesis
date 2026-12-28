@@ -8,7 +8,7 @@
     "council": "evaluation only; never authorization",
     "honeypot": "isolated deception sensor; no production credentials or trusted data",
     "watchdog": "independent read-only health/integrity monitor",
-    "scar": "New GateOne and DevAssist420 SCAR events use BLAKE3-512. Existing SHA3-512 records are read/verified as legacy and never rewritten. GitSovereign repository-operation evidence uses its BLAKE3-512 integrity chain. ULPA SHA-256 accounting remains a separate ledger and is not a SCAR replacement.",
+    "scar": "New GateOne and DevAssist420 SCAR events use BLAKE3-512. Existing SHA3-512 records are read/verified as legacy and never rewritten. GitSovereign repository-operation evidence uses its BLAKE3-512 integrity chain. ULPA application and financial accounting ledgers use BLAKE3; SHA-256 is restricted to exact-byte YAML/YML workflow-file integrity checks.",
     "network": "LOCAL/HYBRID/ONLINE only through explicit policy and per-lane egress allowlist",
     "promotion": "agent branch -> review -> Collaboration -> validation -> owner-approved main/release"
   },
@@ -122,7 +122,7 @@
         "GitSovereign.EvidenceLedger",
         "ULPA.HashChainLedger"
       ],
-      "role": "GateOne owns device-signed SCAR with BLAKE3-512 event hashes and current Ed25519 signatures; GitSovereign records repository-operation integrity with BLAKE3-512; ULPA retains its separate SHA-256 accounting chain."
+      "role": "GateOne owns device-signed SCAR with BLAKE3-512 event hashes and current Ed25519 signatures; GitSovereign records repository-operation integrity with BLAKE3-512; ULPA application and financial ledgers use BLAKE3; SHA-256 is restricted to exact-byte YAML/YML workflow-file integrity checks."
     },
     "policy_enforcement": {
       "component": "Sovereignty-AI-Gate",
@@ -242,7 +242,8 @@
     "risk_engine_assessment_not_authority_verified",
     "blake3_512_scar_profile_verified",
     "legacy_sha3_records_preserved_and_verified",
-    "ulpa_separate_sha256_accounting_chain_verified"
+    "ulpa_blake3_application_chain_verified",
+    "yaml_yml_sha256_file_check_scope_verified"
   ],
   "manifest_authority": "AppelJr/Genesis:integration/sovereignty-pipes/company-pipes.json",
   "manifest_revision": "2026-12-25",
@@ -257,7 +258,7 @@
       "baseline_branch": "main",
       "baseline_commit": "8d97075ac0a665987828eb23c9b522ca4fb08230f2598a2dea4ae75fd8837ae9",
       "working_branch": "owner/authority-scar-ulpa-20261222",
-      "role": "per_invocation_provider_usage_and_cost_accounting_sha256_chain_separate_from_scar"
+      "role": "per_invocation_provider_usage_and_cost_accounting_blake3_application_chain_separate_from_scar"
     }
   ],
   "hash_profiles": {
@@ -267,8 +268,9 @@
     "devassist_scar_new_events": "BLAKE3-512",
     "devassist_scar_legacy_records": "SHA3-512_READ_AND_VERIFY_ONLY",
     "gitsov_repository_evidence": "BLAKE3-512",
-    "ulpa_accounting": "SHA-256_SEPARATE_LEDGER_NOT_SCAR",
-    "risk_engine_task_digest": "BLAKE3-512_EXACT_GENESIS_V3_DIGEST_PASSTHROUGH_NO_REHASH"
+    "ulpa_accounting": "BLAKE3-256",
+    "risk_engine_task_digest": "BLAKE3-512_EXACT_GENESIS_V3_DIGEST_PASSTHROUGH_NO_REHASH",
+    "yaml_yml_workflow_file_integrity": "SHA-256_EXACT_BYTES_ONLY"
   },
   "signature_profiles": {
     "gateone_authorization_receipt": "ML-DSA-87",

@@ -18,7 +18,7 @@ Every TaskEnvelope, route request, and model invocation originates here as a Gen
 |---|---|---|
 | Seed string | literal | `sovereignty-one:genesis:origin-layer:v0` |
 | Seed digest | SHA-256 of seed string | `11f6ee3af76fd96e05b6ef3b786395e37c288c26f22f6bc7c4dfd4f693a5ad6a` |
-| Genesis event hash | SHA-256 of `prev \|\| canon(full event body)` | `76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764` |
+| Genesis event hash | SHA-256 of `prev || canon(full event body)` | `76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764` |
 | Timestamp | ISO-8601 | `2026-10-19T19:14:00Z` |
 
 Do not conflate seed digest with event hash. They are different values for different purposes.
@@ -61,3 +61,7 @@ cb85d1540363e30d1fb693a839d0b0995a054ae3abdf5166d79c962107d54633fef1e7b6c79c43f4
 ```
 
 The recovery dump reports `operations.jsonl` as 21 valid JSON records, including the owner-requested shell-recovery event. These device-side signatures and digests establish evidence for the named artifacts only. They do **not** by themselves prove that this repository's runtime emits signed SCAR records, that a remote/Merkle anchor exists, or that the separate recovery delivery archive was completed. Preserve those distinctions in repository-specific implementation and release claims. The device recovery record also reports `commands.history` absent at its configured path and `scarlog.sh` not persisted; those remain open recovery-tooling items.
+
+## Parallel-12 / 60-Pipe Control Plane
+
+The implementation contract defines 60 normally-closed logical pipeline slots with a hard maximum of 12 concurrently active execution lanes. These are not 60 provider lanes: the canonical federation manifest currently lists four provider lanes (OpenAI, Anthropic, xAI, Local), with external provider drivers not yet bound to DevAssist420's inference path. Every session sign-in/sign-out and every side-effecting invocation requires task-bound authorization and evidence. See [the control-plane contract](docs/architecture/PARALLEL-12-60-PIPE-CONTROL-PLANE-v1.md). The document is a contract proposal; runtime activation remains blocked pending exact-commit integration and verification.

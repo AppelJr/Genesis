@@ -11,7 +11,7 @@ import pytest
 
 from scar_ledger import (
     ScarLedger, ChainBreak, SignatureVerificationError,
-    event_hash, SEED_DIGEST, GENESIS_PREV,
+    event_hash, legacy_genesis_event_hash, SEED_DIGEST, GENESIS_PREV,
 )
 
 
@@ -30,7 +30,7 @@ def make_genesis(path: Path):
         "payload": payload,
         "prev": GENESIS_PREV,
     }
-    body["event_hash"] = event_hash(
+    body["event_hash"] = legacy_genesis_event_hash(
         body["prev"], body["seq"], body["ts"], body["kind"], body["actor"], body["payload"]
     )
     path.write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
@@ -39,6 +39,21 @@ def make_genesis(path: Path):
 
 def test_seed_digest_matches_audit():
     assert SEED_DIGEST == "11f6ee3af76fd96e05b6ef3b786395e37c288c26f22f6bc7c4dfd4f693a5ad6a"
+
+def test_new_event_hash_is_blake3_512():
+    digest = event_hash(GENESIS_PREV, 0, "2026-10-19T00:00:00Z", "test", "actor", {"k": 1})
+    assert len(digest) == 128
+    assert digest == event_hash(GENESIS_PREV, 0, "2026-10-19T00:00:00Z", "test", "actor", {"k": 1})
+
+
+def test_legacy_genesis_hash_is_sha256_and_sequence_zero_only():
+    digest = legacy_genesis_event_hash(
+        GENESIS_PREV, 0, "2026-10-19T19:14:00Z", "genesis.created", "human", {}
+    )
+    assert len(digest) == 64
+    with pytest.raises(ValueError, match="sequence-zero"):
+        legacy_genesis_event_hash(GENESIS_PREV, 1, "t", "x", "a", {})
+
 
 
 def test_append_and_verify():

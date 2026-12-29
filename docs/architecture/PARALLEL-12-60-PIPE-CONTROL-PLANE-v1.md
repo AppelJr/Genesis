@@ -41,7 +41,7 @@ No provider, model, agent, connector, CI workflow, or dashboard may approve its 
 
 ### 3.1 Registry rules
 
-- Reserve stable identifiers `pipe-01` through `pipe-60`.
+- Reserve stable logical pipeline identifiers `pipeline-001` through `pipeline-060`. Keep these distinct from the canonical provider-lane identifiers `pipe-01` through `pipe-04`.
 - Each slot must have a versioned definition, owner, purpose, allowed task classes, capability requirements, adapter binding, credential scope, memory namespace, egress allowlist, budget policy, evidence profile, and lifecycle state.
 - A slot without a complete, verified definition is `UNCONFIGURED` and unavailable.
 - Initial state for every slot is `CLOSED`.
@@ -132,7 +132,7 @@ Every sign-in, sign-out, task decision, dispatch, provider invocation, retry, de
 
 SCAR integrity requirements follow the canonical Genesis manifest: new GateOne/DevAssist420 SCAR events use BLAKE3-512; existing SHA3-512 records are read/verified as legacy and never rewritten. GitSovereign repository-operation evidence uses its BLAKE3-512 integrity chain. Signature authenticity is a separate property: do not claim ML-DSA-87 signing unless the actual FIPS 204 signer, key identity, and verification result are present. The manifest currently identifies GateOne SCAR signing as Ed25519; do not relabel that as ML-DSA.
 
-ULPA remains a separate per-provider-invocation accounting ledger using the profile in its own accepted contract. Record numeric input/output/cached/discarded/retry/correction quantities and billing classification only. Do not store prompts, completions, or private memory in ULPA. Preserve the manifest's explicit SHA-256 ULPA chain until a separately reviewed contract changes it; do not merge ULPA hashes into SCAR.
+ULPA remains a separate per-provider-invocation accounting ledger using the profile in its own accepted contract. Record numeric input/output/cached/discarded/retry/correction quantities and billing classification only. Do not store prompts, completions, or private memory in ULPA. The current canonical Genesis `main` manifest declares ULPA application accounting as BLAKE3-256, with legacy unversioned BLAKE3 and SHA-256 records marked read/verify-only. Follow that versioned ULPA profile; do not create new appends under a legacy profile or merge ULPA hashes into SCAR. The Genesis manifest and ULPA repository contract must remain reconciled by reviewed, versioned changes.
 
 If required SCAR or ULPA recording fails, protected external execution fails closed. Preserve a retryable evidence spool without silently claiming a completed append.
 

@@ -46,7 +46,8 @@
     "revalidate_before_each_side_effect": true,
     "provider_fanout": false,
     "blanket_standing_approval": false,
-    "auto_activation": false
+    "auto_activation": false,
+    "requires_task_bound_pipeline_id": true
   },
   "session_policy": {
     "sign_in_event_required": true,

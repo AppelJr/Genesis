@@ -68,7 +68,11 @@
     "local_semaphore_scope": "processes sharing one host and the same configured lease directory",
     "federation_wide_semaphore": "NOT_IMPLEMENTED_UNPROVEN",
     "cross_service_session_lifecycle": "NOT_IMPLEMENTED_UNPROVEN",
-    "external_provider_bindings": "NOT_ENABLED"
+    "external_provider_bindings": "NOT_ENABLED",
+    "budget_preflight_enforcement": "NOT_IMPLEMENTED_UNPROVEN",
+    "provider_usage_instrumentation": "NOT_IMPLEMENTED_UNPROVEN",
+    "provider_billing_reconciliation": "NOT_IMPLEMENTED_UNPROVEN",
+    "retry_and_cache_savings_accounting": "NOT_IMPLEMENTED_UNPROVEN"
   },
   "slots": [
     {

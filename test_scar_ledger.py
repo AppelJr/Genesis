@@ -11,7 +11,7 @@ import pytest
 
 from scar_ledger import (
     ScarLedger, ChainBreak, SignatureVerificationError,
-    event_hash, SEED_DIGEST, GENESIS_PREV,
+    event_hash, legacy_genesis_event_hash, SEED_DIGEST, GENESIS_PREV,
 )
 
 
@@ -30,7 +30,7 @@ def make_genesis(path: Path):
         "payload": payload,
         "prev": GENESIS_PREV,
     }
-    body["event_hash"] = event_hash(
+    body["event_hash"] = legacy_genesis_event_hash(
         body["prev"], body["seq"], body["ts"], body["kind"], body["actor"], body["payload"]
     )
     path.write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
@@ -39,6 +39,34 @@ def make_genesis(path: Path):
 
 def test_seed_digest_matches_audit():
     assert SEED_DIGEST == "11f6ee3af76fd96e05b6ef3b786395e37c288c26f22f6bc7c4dfd4f693a5ad6a"
+
+def test_checked_in_genesis_ledger_verifies_end_to_end():
+    events_dir = Path(__file__).parent / "scar-ledger" / "events"
+    ledger = ScarLedger.load_from_dir(events_dir)
+    ledger.verify_disk()
+    assert len(ledger) == 2
+    assert ledger._events[0].event_hash == "76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764"
+    assert len(ledger._events[0].event_hash) == 64
+    assert ledger.latest() is not None
+    assert ledger.latest().seq == 1
+    assert ledger.latest().event_hash == "5e0446838ef93c72d284cc9ffa22ade7fe8cfe5dc171cc8b39c05d19cb257d02d0ba9d1f9380ecbb9280a7f14dbf714cdb3c09d7840515237f82a60017b53ec6"
+    assert len(ledger.latest().event_hash) == 128
+
+
+def test_new_event_hash_is_blake3_512():
+    digest = event_hash(GENESIS_PREV, 0, "2026-10-19T00:00:00Z", "test", "actor", {"k": 1})
+    assert len(digest) == 128
+    assert digest == event_hash(GENESIS_PREV, 0, "2026-10-19T00:00:00Z", "test", "actor", {"k": 1})
+
+
+def test_legacy_genesis_hash_is_sha256_and_sequence_zero_only():
+    digest = legacy_genesis_event_hash(
+        GENESIS_PREV, 0, "2026-10-19T19:14:00Z", "genesis.created", "human", {}
+    )
+    assert len(digest) == 64
+    with pytest.raises(ValueError, match="sequence-zero"):
+        legacy_genesis_event_hash(GENESIS_PREV, 1, "t", "x", "a", {})
+
 
 
 def test_append_and_verify():

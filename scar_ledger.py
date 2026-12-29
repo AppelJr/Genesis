@@ -21,6 +21,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
 
+from blake3 import blake3
+
 GENESIS_PREV = "0" * 64
 SEED_STRING = "sovereignty-one:genesis:origin-layer:v0"
 SEED_DIGEST = hashlib.sha256(SEED_STRING.encode()).hexdigest()
@@ -44,10 +46,18 @@ def _load_json(raw: bytes) -> Any:
     return json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
 
 
-def event_hash(prev: str, seq: int, ts: str, kind: str, actor: str, payload: dict) -> str:
-    """Hash prev + canonical full event body (no event_hash field)."""
+def legacy_genesis_event_hash(prev: str, seq: int, ts: str, kind: str, actor: str, payload: dict) -> str:
+    """Verify the immutable historical sequence-zero root under its original SHA-256 profile."""
+    if seq != 0:
+        raise ValueError("legacy SHA-256 is reserved for the immutable sequence-zero root")
     body = {"seq": seq, "ts": ts, "kind": kind, "actor": actor, "payload": payload, "prev": prev}
     return hashlib.sha256((prev + _canon(body)).encode("utf-8")).hexdigest()
+
+
+def event_hash(prev: str, seq: int, ts: str, kind: str, actor: str, payload: dict) -> str:
+    """BLAKE3-512 hash of prev + canonical full event body (no event_hash field)."""
+    body = {"seq": seq, "ts": ts, "kind": kind, "actor": actor, "payload": payload, "prev": prev}
+    return blake3((prev + _canon(body)).encode("utf-8")).hexdigest(length=64)
 
 
 @dataclass(frozen=True)
@@ -144,7 +154,11 @@ class ScarLedger:
             raise ChainBreak(f"{label}: invalid actor or payload")
         if ev.prev != expected_prev:
             raise ChainBreak(f"{label}: predecessor mismatch")
-        expected_hash = event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+        expected_hash = (
+            legacy_genesis_event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+            if label == "genesis-event.json"
+            else event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+        )
         if ev.event_hash != expected_hash:
             raise ChainBreak(f"{label}: event hash mismatch")
         return ev
@@ -346,7 +360,12 @@ class ScarLedger:
                 raise ChainBreak(f"seq gap: expected {i}, got {ev.seq}")
             if ev.prev != prev:
                 raise ChainBreak(f"seq {ev.seq}: prev mismatch")
-            if event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload) != ev.event_hash:
+            expected_hash = (
+                legacy_genesis_event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+                if self._genesis_path is not None and ev.seq == 0
+                else event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+            )
+            if expected_hash != ev.event_hash:
                 raise ChainBreak(f"seq {ev.seq}: hash mismatch")
             prev = ev.event_hash
 

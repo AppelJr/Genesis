@@ -35,7 +35,7 @@
   "task_envelope_hash_algorithm": "BLAKE3-512",
   "scar_hash_profile": "BLAKE3-512 for new events; historical SHA3-512 records read/verify only and never rewritten",
   "scar_signature_profile": "Ed25519 in current GateOne RootOfTrust implementation; ML-DSA-87 SCAR signing and dual-signing are not implemented",
-  "ulpa_accounting_profile": "SHA-256 separate accounting ledger; not a SCAR replacement",
+  "ulpa_accounting_profile": "ULPA-BLAKE3-256-V1 separate accounting ledger; not a SCAR replacement",
   "seed_digest_algorithm": "SHA-256 (historical origin manifest seed only)",
   "genesis_event_hash_algorithm": "SHA-256 (historical origin event only)",
   "risk_engine_task_digest": "Exact Genesis v3 BLAKE3-512 digest passed through unchanged; Risk Engine does not recompute or reserialize the envelope",

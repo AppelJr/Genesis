@@ -44,6 +44,7 @@ No provider, model, agent, connector, CI workflow, or dashboard may approve its 
 - Reserve stable logical pipeline identifiers `pipeline-001` through `pipeline-060`. Keep these distinct from the canonical provider-lane identifiers `pipe-01` through `pipe-04`. The machine-readable registry is `integration/sovereignty-pipes/pipeline-registry.json`; it currently defines all 60 slots as `CLOSED / UNCONFIGURED` with no adapter or provider-lane binding.
 - Each slot must have a versioned definition, owner, purpose, allowed task classes, capability requirements, adapter binding, credential scope, memory namespace, egress allowlist, budget policy, evidence profile, and lifecycle state.
 - A slot without a complete, verified definition is `UNCONFIGURED` and unavailable.
+- Every inference task must carry `pipeline_id` inside the GateOne-signed `task_payload.input`; missing, unknown, closed, or unconfigured slots are rejected before adapter preflight. Never accept the ID from an unsigned header or local routing hint.
 - Initial state for every slot is `CLOSED`.
 - Enabling a slot requires an owner-approved change to its registry definition and a verified GateOne authorization path.
 - The registry must not infer provider enablement from the existence of an adapter or credential.

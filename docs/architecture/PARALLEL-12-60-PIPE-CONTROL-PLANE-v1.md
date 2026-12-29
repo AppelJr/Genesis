@@ -51,7 +51,8 @@ No provider, model, agent, connector, CI workflow, or dashboard may approve its 
 
 ### 3.2 Scheduler rules
 
-- Global active execution limit: **12**.
+- Federation-wide active execution limit: **12**. This is the normative global ceiling, not merely a per-process target.
+- A local filesystem semaphore enforces this ceiling only across processes sharing the same host and the same configured lease directory. That is a partial control, not proof of a federation-wide cap. Until a shared atomic lease authority is verified across all execution hosts, cross-host parallel dispatch remains **BLOCKED / UNPROVEN**.
 - Allocate a concurrency token only after identity, task scope, owner approval, policy, risk, budget, and evidence preflight pass.
 - Release the token on completion, denial, timeout, cancellation, or verified failure cleanup.
 - One primary executor per task by default.
@@ -187,7 +188,7 @@ Until then the state is `NOT_ENABLED`, `NOT_RUN`, `BLOCKED`, `UNPROVEN`, or `INS
 2. Reconcile all twelve repository identities, pins, working branches, and existing PRs.
 3. Bind the event envelope and task lifecycle across Genesis and GateOne.
 4. Verify GateOne authorization and Sovereignty-AI-Gate enforcement.
-5. Bind the DevAssist420 scheduler with a hard 12-token concurrency semaphore.
+5. Bind the DevAssist420 scheduler with a hard 12-token concurrency semaphore; then verify a shared atomic lease authority across every execution host before claiming the federation-wide ceiling.
 6. Add provider adapters one at a time; keep unbound lanes closed.
 7. Bind SCAR and ULPA independently and verify their distinct chains.
 8. Add read-only dashboard projections.

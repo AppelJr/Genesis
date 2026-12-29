@@ -60,7 +60,8 @@
     "ulpa_records_numerical_usage_only": true,
     "scar_and_ulpa_are_distinct": true,
     "prompts_completions_and_private_memory_prohibited_in_ulpa": true,
-    "signer_authenticity_must_not_be_inferred_from_hash_chain": true
+    "signer_authenticity_must_not_be_inferred_from_hash_chain": true,
+    "denied_authorization_attempts_recorded_in_scar": true
   },
   "runtime_status": {
     "devassist420_local_semaphore": "IMPLEMENTATION_PR_OPEN_NOT_VERIFIED",

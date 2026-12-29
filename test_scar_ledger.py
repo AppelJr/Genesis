@@ -40,6 +40,16 @@ def make_genesis(path: Path):
 def test_seed_digest_matches_audit():
     assert SEED_DIGEST == "11f6ee3af76fd96e05b6ef3b786395e37c288c26f22f6bc7c4dfd4f693a5ad6a"
 
+def test_checked_in_genesis_ledger_verifies_end_to_end():
+    events_dir = Path(__file__).parent / "scar-ledger" / "events"
+    ledger = ScarLedger.load_from_dir(events_dir)
+    ledger.verify_disk()
+    assert len(ledger) == 2
+    assert ledger.latest() is not None
+    assert ledger.latest().seq == 1
+    assert len(ledger.latest().event_hash) == 128
+
+
 def test_new_event_hash_is_blake3_512():
     digest = event_hash(GENESIS_PREV, 0, "2026-10-19T00:00:00Z", "test", "actor", {"k": 1})
     assert len(digest) == 128

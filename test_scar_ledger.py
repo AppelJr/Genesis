@@ -45,8 +45,11 @@ def test_checked_in_genesis_ledger_verifies_end_to_end():
     ledger = ScarLedger.load_from_dir(events_dir)
     ledger.verify_disk()
     assert len(ledger) == 2
+    assert ledger._events[0].event_hash == "76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764"
+    assert len(ledger._events[0].event_hash) == 64
     assert ledger.latest() is not None
     assert ledger.latest().seq == 1
+    assert ledger.latest().event_hash == "5e0446838ef93c72d284cc9ffa22ade7fe8cfe5dc171cc8b39c05d19cb257d02d0ba9d1f9380ecbb9280a7f14dbf714cdb3c09d7840515237f82a60017b53ec6"
     assert len(ledger.latest().event_hash) == 128
 
 

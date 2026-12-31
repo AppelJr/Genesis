@@ -8,7 +8,7 @@
     "council": "evaluation only; never authorization",
     "honeypot": "isolated deception sensor; no production credentials or trusted data",
     "watchdog": "independent read-only health/integrity monitor",
-    "scar": "append-only evidence sink",
+    "scar": "New Sovereignty application integrity chains use BLAKE3. GateOne and DevAssist420 new SCAR events use BLAKE3-512; legacy SHA3-512 SCAR records remain read/verify-only. GitSovereign and ULPA application/financial ledgers use BLAKE3. SHA-256 is restricted to exact-byte YAML/YML workflow-file integrity checks, with read-only legacy verification only for pre-existing unversioned records whose historical SHA-256 profile is established.",
     "network": "LOCAL/HYBRID/ONLINE only through explicit policy and per-lane egress allowlist",
     "promotion": "agent branch -> review -> Collaboration -> validation -> owner-approved main/release"
   },
@@ -200,6 +200,32 @@
     "syntax_checks_pass",
     "unit_and_integration_tests_pass",
     "SCAR_receipt_verified",
-    "watchdog_observes_runtime"
+    "watchdog_observes_runtime",
+    "ulpa_blake3_application_chain_verified",
+    "yaml_yml_sha256_file_check_scope_verified",
+    "legacy_ulpa_sha256_read_verify_only"
+  ],
+  "hash_policy_id": "SOV-CRYPTO-HASH-BOUNDARY/1.0.0",
+  "hash_profiles": {
+    "genesis_task_envelope": "BLAKE3-512",
+    "gateone_scar_new_events": "BLAKE3-512",
+    "gateone_scar_legacy_records": "SHA3-512_READ_AND_VERIFY_ONLY",
+    "devassist_scar_new_events": "BLAKE3-512",
+    "devassist_scar_legacy_records": "SHA3-512_READ_AND_VERIFY_ONLY",
+    "gitsov_repository_evidence": "BLAKE3-512",
+    "ulpa_invocation_accounting": "BLAKE3-256",
+    "ulpa_financial_accounting": "BLAKE3-256",
+    "yaml_yml_workflow_file_integrity": "SHA-256_EXACT_BYTES_ONLY",
+    "legacy_ulpa_sha256_records": "READ_VERIFY_ONLY_NO_NEW_APPENDS",
+    "ulpa_legacy_unversioned_blake3": "READ_VERIFY_ONLY",
+    "ulpa_legacy_unversioned_sha256": "READ_VERIFY_ONLY_NO_NEW_APPENDS",
+    "gitsov_ssdf_watchdog_event": "BLAKE3-256"
+  },
+  "supporting_repositories": [
+    {
+      "repo": "Sovereignty-0ne/AI-SI-Universal-Loss-Prevention-Audit",
+      "baseline_branch": "main",
+      "role": "per-invocation provider usage and financial accounting; BLAKE3-256 application chains; no SHA-256 chain appends"
+    }
   ]
 }

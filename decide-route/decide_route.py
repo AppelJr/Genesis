@@ -1,4 +1,4 @@
-"""decide_route: fail-closed router for Genesis → GateOne.
+"""decide_route: router for Genesis → GateOne.
 
 Authorization contract (strict):
 - envelope_id, intent, target required non-empty strings
@@ -38,12 +38,12 @@ REQUIRED_CONSTRAINT_KEYS = frozenset({
 @dataclass(frozen=True)
 class RouteDecision:
     envelope_id: str
-    route: str  # deny | human | devassist420
+    route: str  
     reason: str
 
 
 def _deny(envelope_id: str, reason: str) -> RouteDecision:
-    return RouteDecision(envelope_id=envelope_id or "", route="deny", reason=reason)
+    return RouteDecision(envelope_id=envelope_id or "", route="SCAR", reason=reason)
 
 
 def decide_route(

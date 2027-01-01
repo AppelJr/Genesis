@@ -651,7 +651,7 @@ const TOPICS = [
     one:"A fingerprint stamp for any data — change one grain, change the entire stamp.",
     rungs:{
       story: ctx=>`
-        <div class="mnemonic">"The Fingerprint Smith looks at anything you bring her — a letter, a song, your name, ${ctx.name ? "the name <b>"+ctx.name+"</b>" : "your story"} — and stamps a unique 64-character fingerprint. Change one comma. Stamp is completely different. Forever."</div>
+        <div class="mnemonic">"The Fingerprint Smith looks at anything you bring her — a letter, a song, your name, ${ctx.name ? "the name <b>"+escape(ctx.name)+"</b>" : "your story"} — and stamps a unique 64-character fingerprint. Change one comma. Stamp is completely different. Forever."</div>
         <p>SHA-256 is a <b>one-way</b> hash. You can hash easily. You cannot un-hash. The fingerprint reveals nothing about the original — but the same input always produces the same fingerprint.</p>
         <p><b>Why the name?</b> SHA = Secure Hash Algorithm. 256 = the output is always exactly 256 bits, which we usually write as 64 hexadecimal characters.</p>
       `,
@@ -669,7 +669,7 @@ const TOPICS = [
         <p>SHA-256 chops your input into 512-bit blocks, mixes them through 64 rounds of bit-rotations, additions, and XORs, and emits a 256-bit result.</p>
         <div class="visual">"hello"                  → 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
 "hello."                 → bf3dba41bc01b3ba17e9c84210cda1ce0d3787d3327d2cd9c2bb8f4cc7af4ce6
-"${ctx.name||"your name"}" → ${ctx.nameHashShort}…</div>
+"${escape(ctx.name||"your name")}" → ${ctx.nameHashShort}…</div>
         <p>Two inputs that differ by a single character produce hashes that share <b>zero</b> useful similarity. This is called the <b>avalanche effect</b>.</p>
       `,
       practice: { run:"sha256_avalanche" },
@@ -681,7 +681,7 @@ const TOPICS = [
         ]
       },
       legacy: ctx=>`
-        <p>Pass this down to ${ctx.heirName||"your descendants"}:</p>
+        <p>Pass this down to ${escape(ctx.heirName||"your descendants")}:</p>
         <div class="mnemonic">"Tiny choices change the whole fingerprint of a life. The smith does not forget. Choose your inputs with care."</div>
       `
     }
@@ -698,7 +698,7 @@ const TOPICS = [
       `,
       why: ctx=>`
         <h3>Why have two hash families?</h3>
-        <p>Cryptography that protects ${ctx.heirName||"your great-grandchildren"} must survive things we cannot predict. If a mathematical weakness is ever found in SHA-2, SHA-3 is ready. <b>Diversity is defense.</b></p>
+        <p>Cryptography that protects ${escape(ctx.heirName||"your great-grandchildren")} must survive things we cannot predict. If a mathematical weakness is ever found in SHA-2, SHA-3 is ready. <b>Diversity is defense.</b></p>
         <ul>
           <li>Same security guarantees as SHA-2</li>
           <li>Completely different internal design</li>
@@ -742,7 +742,7 @@ const TOPICS = [
           <li>Streaming integrity — hash as you receive</li>
           <li>Content-addressed storage (everything named by its hash)</li>
         </ul>
-        <p>Your memories will fit in a heartbeat. But the photos and voice notes you leave for ${ctx.heirName||"your descendants"} — that's where BLAKE3 earns its keep.</p>
+        <p>Your memories will fit in a heartbeat. But the photos and voice notes you leave for ${escape(ctx.heirName||"your descendants")} — that's where BLAKE3 earns its keep.</p>
       `,
       how: ctx=>`
         <div class="visual">[chunk 1] [chunk 2] [chunk 3] [chunk 4]
@@ -775,7 +775,7 @@ const TOPICS = [
         <p>A password like "loveletter1995" is short, guessable, weak. PBKDF2 takes that password and runs it through a hash function 100,000 or 600,000 times — turning the work of trying every guess into months instead of milliseconds.</p>
       `,
       why: ctx=>`
-        <p>Every password manager you've ever used relies on this. So does every encrypted backup. Including the vault you'll export to ${ctx.heirName||"your child"} — they'll type a passphrase, PBKDF2 will spend two seconds hammering on it, and out comes a 256-bit key.</p>
+        <p>Every password manager you've ever used relies on this. So does every encrypted backup. Including the vault you'll export to ${escape(ctx.heirName||"your child")} — they'll type a passphrase, PBKDF2 will spend two seconds hammering on it, and out comes a 256-bit key.</p>
       `,
       how: ctx=>`
         <div class="visual">passphrase + salt
@@ -881,7 +881,7 @@ parallelism: 4 ────────►  cores split the work
         <p>X25519 is the modern incarnation of Diffie-Hellman key exchange, on the Curve25519 elliptic curve. It is the foundation of TLS, Signal, WireGuard, and SSH.</p>
       `,
       why: ctx=>`
-        <p>Without X25519, the modern internet has no privacy. Every HTTPS connection you make, every encrypted message you send ${ctx.heirName||"your loved ones"} — begins with a key exchange like this one.</p>
+        <p>Without X25519, the modern internet has no privacy. Every HTTPS connection you make, every encrypted message you send ${escape(ctx.heirName||"your loved ones")} — begins with a key exchange like this one.</p>
       `,
       how: ctx=>`
         <div class="visual">Alice                              Bob
@@ -909,7 +909,7 @@ shared = X25519(priv_A, pub_B) = X25519(priv_B, pub_A)</div>
     one:"Sign with a private key. Anyone with the public key can verify it was you.",
     rungs:{
       story: ctx=>`
-        <div class="mnemonic">"You hold the signet ring. You press it into hot wax — the seal is unique to your ring. Anyone in the kingdom can hold the wax up to your <i>public shape</i> and confirm: yes, this came from ${ctx.name||"the king"}. No one else can press the same seal."</div>
+        <div class="mnemonic">"You hold the signet ring. You press it into hot wax — the seal is unique to your ring. Anyone in the kingdom can hold the wax up to your <i>public shape</i> and confirm: yes, this came from ${escape(ctx.name||"the king")}. No one else can press the same seal."</div>
         <p>Ed25519 is the modern signature scheme — fast, small (64-byte signatures), deterministic, and proven secure. Every memory you seal here is signed with your Ed25519 key. Your descendants can verify, forever, that it was truly you who wrote it.</p>
       `,
       why: ctx=>`
@@ -1093,7 +1093,7 @@ Login:    site sends challenge → device signs with priv_key (biometric unlock)
       why: ctx=>`
         <h3>"Harvest now, decrypt later"</h3>
         <p>Adversaries are recording encrypted traffic today, storing it for the day quantum computers can break it. Anything you encrypt with X25519 alone — including this vault — may be readable in 20 years.</p>
-        <p>By the time ${ctx.heirName||"your children"} inherit this app, ML-KEM hybrid encryption (X25519 + ML-KEM together) should be standard. Upgrade willingly when it arrives.</p>
+        <p>By the time ${escape(ctx.heirName||"your children")} inherit this app, ML-KEM hybrid encryption (X25519 + ML-KEM together) should be standard. Upgrade willingly when it arrives.</p>
       `,
       how: ctx=>`
         <div class="visual">Alice generates (priv, pub)         Bob has pub
@@ -1205,7 +1205,7 @@ verify with pub_key  ─►  TRUE / FALSE
     one:"Summarize millions of things into one tiny hash — change anything, and the summary changes.",
     rungs:{
       story: ctx=>`
-        <div class="mnemonic">"Every memory in your vault is a leaf on a tree. Pairs of leaves combine into branches. Branches into bigger branches. At the very top — one single root. Forge any memory, even just one — the root changes. ${ctx.heirName||"Your descendants"} only need to remember that root to prove all ${ctx.memCount} memories are real."</div>
+        <div class="mnemonic">"Every memory in your vault is a leaf on a tree. Pairs of leaves combine into branches. Branches into bigger branches. At the very top — one single root. Forge any memory, even just one — the root changes. ${escape(ctx.heirName||"Your descendants")} only need to remember that root to prove all ${ctx.memCount} memories are real."</div>
       `,
       why: ctx=>`
         <ul>
@@ -1251,8 +1251,8 @@ verify with pub_key  ─►  TRUE / FALSE
       `,
       how: ctx=>`
         <div class="visual">CERTIFICATE
-  ├─ Subject:   "${ctx.name||"You"}"
-  ├─ Issued by: "${ctx.name||"You"}" (self-signed)
+  ├─ Subject:   "${escape(ctx.name||"You")}"
+  ├─ Issued by: "${escape(ctx.name||"You")}" (self-signed)
   ├─ Public Key: Ed25519  (OID per RFC 8410)
   ├─ Valid:      2026 — 2126
   └─ Signature:  Ed25519(everything above)</div>
@@ -1661,8 +1661,8 @@ const sig = await crypto.subtle.sign({name:"ML-DSA-65"}, kp.privateKey, message)
         <div class="visual">CERTIFICATE
   Version:    3
   Serial:     ${Math.floor(Math.random()*1e12).toString(16)}
-  Subject:    CN=${ctx.name||"You"}, O=Sovereign Memory
-  Issuer:     CN=${ctx.name||"You"}  (self-signed)
+  Subject:    CN=${escape(ctx.name||"You")}, O=Sovereign Memory
+  Issuer:     CN=${escape(ctx.name||"You")}  (self-signed)
   Not Before: ${new Date().toISOString().slice(0,10)}
   Not After:  ${new Date(Date.now()+1000*60*60*24*365*100).toISOString().slice(0,10)}
   Public Key: Ed25519

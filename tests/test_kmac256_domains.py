@@ -31,7 +31,7 @@ def test_wrong_domain_mac_does_not_equal_expected_operation_mac():
     key=b"k"*32
     frame=b"operation=delete;resource=record-7"
     expected=authenticate_operation(key,frame)
-    wrong=kmac256(key,b"OPAUTH\\x00"+frame,RATCHET.customization,64)
+    wrong=kmac256(key,b"OPAUTH\x00"+frame,RATCHET.customization,64)
     assert wrong != expected
 
 def test_rejects_short_key_and_invalid_length():

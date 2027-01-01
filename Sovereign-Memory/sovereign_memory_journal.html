@@ -16,7 +16,7 @@
   · Real WebCrypto: SHA-256, SHA-512, HKDF, PBKDF2, AES-GCM,
     Ed25519, X25519, WebAuthn, Merkle trees.
   · Native ML-DSA-87 preferred when window.sovereignNative.mldsa87 is present.
-  · Hawk removed (broken + NIST withdrawn). No Falcon. No Hawk.
+  · Hawk removed (broken + NIST withdrawn). FN-DSA (Falcon-derived) is retained; FIPS 206 remains in development.
   · Designed to be learned like tying a shoe — story first,
     practice second, mastery third, legacy fourth.
   · Every lesson rewrites itself using your own memories,
@@ -385,7 +385,7 @@ This memory will be cryptographically sealed and can be passed to your children,
    SOVEREIGN MEMORY · APP
    ============================================================ */
 
-const VERSION = "2.1.0";
+const VERSION = "2.2.0";
 const STORAGE_KEY = "sovereign_v2";
 
 /* ---------- THEMES (dark only, no orange — SCAR) ---------- */
@@ -463,7 +463,7 @@ async function aesDecryptString(packet, rawKey){
 
 /* ============================================================
    CRYPTO LAYER — Native ML-DSA-87 preferred, Ed25519 fallback
-   Hawk removed (broken + NIST withdrawn). No Falcon. No Hawk.
+   Hawk removed (broken + NIST withdrawn). FN-DSA (Falcon-derived) is retained; FIPS 206 remains in development.
    Native bridge expected at window.sovereignNative.mldsa87:
      { generate(), sign(msg, priv), verify(msg, sig, pub), fingerprint(pub) }
    ============================================================ */
@@ -1062,7 +1062,7 @@ decapsulate(priv, ciphertext) ─► same shared_secret</div>
 
   /* ============ 14. ML-DSA ============ */
   {
-    id:"mldsa", name:"ML-DSA (Dilithium)", emoji:"🛰️", unlockAt:14, family:"Post-Quantum",
+    id:"mldsa", name:"ML-DSA (formerly Dilithium)", emoji:"🛰️", unlockAt:14, family:"Post-Quantum",
     one:"Native ML-DSA-87 (FIPS 204) — live preferred signer for this vault. Hawk removed.",
     rungs:{
       story: ctx=>`
@@ -1091,16 +1091,16 @@ verify with pub_key  ─►  TRUE / FALSE
 
   /* ============ 15. Falcon + Falcon Tree ============ */
   {
-    id:"falcon", name:"Falcon + Falcon Tree", emoji:"🦅", unlockAt:15, family:"Post-Quantum",
+    id:"falcon", name:"FN-DSA (Falcon)", emoji:"🦅", unlockAt:15, family:"Post-Quantum",
     one:"Compact lattice signatures — smaller than ML-DSA, used where size matters.",
     rungs:{
       story: ctx=>`
         <div class="mnemonic">"The falcon's signature is small enough to tie to a leg. ML-DSA's is a scroll the falcon cannot carry. When size matters — embedded devices, blockchains, certificates — the falcon flies."</div>
-        <p>Falcon was selected alongside ML-DSA in the NIST post-quantum competition. Standardized as <b>FIPS 206</b>. Based on <b>NTRU lattices</b>. Signatures are ~666 bytes — much smaller than ML-DSA's 2.4 KB.</p>
+        <p>Falcon was selected alongside ML-DSA in the NIST post-quantum competition. FIPS 206 remains in development; it is not a finalized standard. Based on <b>NTRU lattices</b>. Signatures are ~666 bytes — much smaller than ML-DSA's 2.4 KB.</p>
       `,
       why: ctx=>`
-        <h3>Falcon Trees — the lineage structure</h3>
-        <p>Falcon's key generation builds a binary tree called the <b>Falcon tree</b>, used to sample short lattice vectors. The tree shape lets one root key authorize many leaves — perfect for representing a family lineage where ${ctx.name||"you"} are the root and ${ctx.heirName||"your descendants"} are the branches.</p>
+        <h3>Falcon internal sampling tree</h3>
+        <p>Falcon's key generation builds a binary tree called the <b>Falcon tree</b>, used to sample short lattice vectors. The sampling tree is an internal mathematical structure; it does not create hierarchical signing or authorize descendants — perfect for representing a family lineage where ${ctx.name||"you"} are the root and ${ctx.heirName||"your descendants"} are the branches.</p>
       `,
       how: ctx=>`
         <div class="visual">Root key (Falcon master)
@@ -1237,7 +1237,7 @@ const PRACTICE = {
       return `
         <p>Your last few memories, hashed in parallel, then combined like a Merkle tree:</p>
         <div class="visual" id="px-out">computing…</div>
-        <p class="muted">BLAKE3 uses this internally — but in WebCrypto we use SHA-256 to demonstrate the structure.</p>
+        <p class="muted">This activity demonstrates a tree structure using SHA-256. It does not execute BLAKE3.</p>
       `;
     },
     async bind(){
@@ -1392,7 +1392,7 @@ decrypted: "${td.decode(pt)}"`;
   poly_concept: {
     title:"Authentication tags",
     render(){ return `
-      <p>AES-GCM uses a Poly1305-like construction internally. Encrypt, get a tag. Tamper with the ciphertext, watch verification fail.</p>
+      <p>AES-GCM uses GHASH, not Poly1305. This activity does not execute Poly1305. Encrypt, get a tag. Tamper with the ciphertext, watch verification fail.</p>
       <input id="px-msg" value="${escape(App.ctx().name||"truth")}"/>
       <button onclick="PRACTICE.poly_concept.go(false)" class="primary">Encrypt & decrypt clean</button>
       <button onclick="PRACTICE.poly_concept.go(true)">Encrypt then tamper</button>
@@ -1966,7 +1966,7 @@ const App = {
     grid.innerHTML = TOPICS.map(t=>{
       const unlocked = S.memories.length >= t.unlockAt;
       const p = S.progress[t.id] || {};
-      const mastered = !!(p.story && p.why && p.how && p.practice && (p.mastery||0)>=3 && p.legacy);
+      const mastered = !!(p.story && p.why && p.how && p.practice && (p.mastery||0)>=t.rungs.mastery.questions.length && p.legacy);
       const dots = ["story","why","how","practice","legacy"].map(k=>`<div class="dot ${p[k]?"on":""}"></div>`).join("");
       return `
         <div class="topic ${unlocked?"":"locked"} ${mastered?"mastered":""}"
@@ -1979,7 +1979,7 @@ const App = {
         </div>
       `;
     }).join("");
-    const done = Object.values(S.progress).filter(p=>p.story&&p.why&&p.how&&p.practice&&p.legacy&&(p.mastery||0)>=3).length;
+    const done = TOPICS.filter(t=>{const p=S.progress[t.id]||{};return p.story&&p.why&&p.how&&p.practice&&p.legacy&&(p.mastery||0)>=t.rungs.mastery.questions.length;}).length;
     $("#progressText").textContent = `${done} / ${TOPICS.length} topics mastered`;
     $("#progressFill").style.width = (done/TOPICS.length*100)+"%";
     const masteryLevels = ["Apprentice","Initiate","Practitioner","Adept","Master","Sovereign"];

@@ -1096,11 +1096,11 @@ verify with pub_key  ─►  TRUE / FALSE
     rungs:{
       story: ctx=>`
         <div class="mnemonic">"The falcon's signature is small enough to tie to a leg. ML-DSA's is a scroll the falcon cannot carry. When size matters — embedded devices, blockchains, certificates — the falcon flies."</div>
-        <p>Falcon was selected alongside ML-DSA in the NIST post-quantum competition. FIPS 206 remains in development; it is not a finalized standard. Based on <b>NTRU lattices</b>. Signatures are ~666 bytes — much smaller than ML-DSA's 2.4 KB.</p>
+        <p>FN-DSA is the NIST working name for the Falcon-derived signature algorithm. FIPS 206 remains in development; it is not a finalized standard. Based on <b>NTRU lattices</b>. Signatures are ~666 bytes — much smaller than ML-DSA's 2.4 KB.</p>
       `,
       why: ctx=>`
         <h3>Falcon internal sampling tree</h3>
-        <p>Falcon's key generation builds a binary tree called the <b>Falcon tree</b>, used to sample short lattice vectors. The sampling tree is an internal mathematical structure; it does not create hierarchical signing or authorize descendants — perfect for representing a family lineage where ${ctx.name||"you"} are the root and ${ctx.heirName||"your descendants"} are the branches.</p>
+        <p>Falcon's key generation builds a binary tree called the <b>Falcon tree</b>, used to sample short lattice vectors. The sampling tree is an internal mathematical structure; it does not create hierarchical signing or authorize descendants This does not represent hierarchical family signing or authorization.</p>
       `,
       how: ctx=>`
         <div class="visual">Root key (Falcon master)
@@ -1122,9 +1122,27 @@ leaf leaf leaf leaf   (grandchildren)</div>
     }
   },
 
+  /* ============ 16. Shamir Secret Sharing ============ */
+  {
+    id:"shamir", name:"Shamir Secret Sharing", emoji:"🗝️", unlockAt:16, family:"Key Recovery",
+    one:"Split a secret into shares so any chosen threshold can reconstruct it.",
+    rungs:{
+      story: ctx=>"<div class='mnemonic'>A family keeps five sealed pieces of a recovery phrase. Any three can bring it back together. One or two alone are not enough.</div><p>Shamir Secret Sharing uses a random polynomial over a finite field. The secret is its constant term. Each share is a point on that polynomial; the threshold reconstructs the value at zero.</p>",
+      why: ctx=>"<p>Threshold sharing can reduce dependence on one recovery holder or storage location. It is useful for splitting key-recovery material under a carefully designed custody policy.</p><p><b>Boundary:</b> enough shares enable reconstruction. They do not establish identity, grant authorization, or prove that the person reconstructing the secret may use it.</p>",
+      how: ctx=>"<div class='visual'>secret = f(0)\nf(x) = secret + a1*x + ... + a(k-1)*x^(k-1) mod p\nAny k distinct shares interpolate f(0)</div><p>The polynomial degree is k−1. Field parameters and distinct nonzero share coordinates matter. Production schemes also need authenticated share handling and a reviewed implementation.</p>",
+      practice:{run:"shamir_lab"},
+      mastery:{questions:[
+        {q:"In a (3,5) scheme, how many shares are required?",a:2,opts:["One","Two","Three","Five"]},
+        {q:"Does possession of enough shares automatically grant authorization?",a:1,opts:["Yes","No; authorization is separate","Only offline","Only with provider approval"]},
+        {q:"What is the polynomial constant term?",a:0,opts:["The secret","The share count","The highest coefficient","The public identity"]}
+      ]},
+      legacy:ctx=>"<div class='mnemonic'>Distribute recovery carefully. Keep authority separate. A recovered key is not permission.</div>"
+    }
+  },
+
   /* ============ 17. Merkle Trees ============ */
   {
-    id:"merkle", name:"Merkle Trees", emoji:"🌲", unlockAt:16, family:"Structures",
+    id:"merkle", name:"Merkle Trees", emoji:"🌲", unlockAt:17, family:"Structures",
     one:"Summarize millions of things into one tiny hash — change anything, and the summary changes.",
     rungs:{
       story: ctx=>`
@@ -1162,7 +1180,7 @@ leaf leaf leaf leaf   (grandchildren)</div>
 
   /* ============ 18. X.509 + RFC 8410 ============ */
   {
-    id:"x509", name:"X.509 + RFC 8410", emoji:"📜", unlockAt:17, family:"Structures",
+    id:"x509", name:"X.509 + RFC 8410", emoji:"📜", unlockAt:18, family:"Structures",
     one:"Standard format for binding a name (or a family) to a public key — recognizable worldwide.",
     rungs:{
       story: ctx=>`
@@ -1509,6 +1527,47 @@ const sig = await crypto.subtle.sign({name:"ML-DSA-65"}, kp.privateKey, message)
       <p>The <b>Falcon tree</b> structure inside its key generation mirrors a family tree — root key at top, leaves at bottom — making it conceptually elegant for generational signing schemes.</p>
     `;},
     bind(){}
+  },
+  shamir_lab: {
+    title:"Shamir threshold-share builder",
+    _shares:[], _threshold:0, _secret:"",
+    render(){return "<p>Interactive Shamir Secret Sharing over F257. Coefficients use crypto.getRandomValues. Educational only: JavaScript BigInt is not constant-time, shares are unauthenticated, and nothing is saved. Never use real keys here.</p><label>Demo phrase</label><input id='shamir-secret' maxlength='128' value='A memory worth preserving'><div class='grid grid-2'><div><label>Threshold k</label><input id='shamir-k' type='number' min='2' max='8' value='3'></div><div><label>Total shares n</label><input id='shamir-n' type='number' min='2' max='8' value='5'></div></div><button onclick='PRACTICE.shamir_lab.split()' class='primary'>Create shares</button><div id='shamir-shares'></div><button onclick='PRACTICE.shamir_lab.recover()'>Reconstruct selected shares</button><div id='shamir-result' class='visual'>Create shares, then select exactly k.</div>";},
+    bind(){this._shares=[];this._threshold=0;this._secret="";},
+    mod(v){const r=v%257n;return r<0n?r+257n:r;},
+    inv(v){let b=this.mod(v),e=255n,r=1n;while(e>0n){if(e&1n)r=this.mod(r*b);b=this.mod(b*b);e>>=1n;}if(this.mod(v)===0n)throw new Error("Zero inverse");return r;},
+    rand(){const a=new Uint16Array(1);while(true){crypto.getRandomValues(a);if(a[0]<65535)return a[0]%257;}},
+    split(){
+      const secret=$("#shamir-secret").value,k=Number($("#shamir-k").value),n=Number($("#shamir-n").value);
+      if(!secret||secret.length>128||!Number.isInteger(k)||!Number.isInteger(n)||k<2||n<k||n>8){$("#shamir-result").textContent="Require a phrase and 2 <= k <= n <= 8.";return;}
+      const bytes=te.encode(secret),shares=Array.from({length:n},(_,i)=>({x:i+1,y:[]}));
+      for(const byte of bytes){
+        const c=[BigInt(byte)];
+        for(let j=1;j<k;j++)c.push(BigInt(this.rand()));
+        while(c[k-1]===0n)c[k-1]=BigInt(this.rand()||1);
+        for(const sh of shares){let y=0n,p=1n;for(const a of c){y=this.mod(y+a*p);p=this.mod(p*BigInt(sh.x));}sh.y.push(Number(y));}
+      }
+      this._shares=shares;this._threshold=k;this._secret=secret;
+      $("#shamir-shares").innerHTML=shares.map((sh,i)=>"<label style='display:block;padding:7px;border:1px solid var(--line);margin:5px 0'><input type='checkbox' class='shamir-pick' value='"+i+"' "+(i<k?"checked":"")+"> Share "+sh.x+" <code>"+sh.y.join(",")+"</code></label>").join("");
+      $("#shamir-result").textContent="Created "+n+" shares; select exactly "+k+" distinct shares to reconstruct.";
+    },
+    recover(){
+      const chosen=[...document.querySelectorAll(".shamir-pick:checked")].map(e=>this._shares[Number(e.value)]).filter(Boolean),out=$("#shamir-result");
+      if(chosen.length!==this._threshold){out.textContent="Select exactly "+this._threshold+" shares; selected "+chosen.length+".";return;}
+      try{
+        const bytes=[];
+        for(let pos=0;pos<chosen[0].y.length;pos++){
+          let v=0n;
+          for(let i=0;i<chosen.length;i++){
+            let l=1n;
+            for(let j=0;j<chosen.length;j++)if(i!==j){const xi=BigInt(chosen[i].x),xj=BigInt(chosen[j].x);l=this.mod(l*this.mod(-xj)*this.inv(xi-xj));}
+            v=this.mod(v+BigInt(chosen[i].y[pos])*l);
+          }
+          const b=Number(v);if(b<0||b>255)throw new Error("Invalid reconstructed byte");bytes.push(b);
+        }
+        const recovered=td.decode(new Uint8Array(bytes));
+        out.textContent="Reconstruction "+(recovered===this._secret?"PASS":"FAIL")+"\nRecovered phrase: "+recovered;
+      }catch(e){out.textContent="Reconstruction failed: "+(e.message||e);}
+    }
   },
   merkle_demo: {
     title:"Compute your vault's Merkle root — right now",

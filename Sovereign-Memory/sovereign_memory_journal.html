@@ -439,6 +439,59 @@ function b64d(s){ return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
 async function sha256(data){ return subtle.digest("SHA-256", typeof data==="string"?te.encode(data):data); }
 async function sha512(data){ return subtle.digest("SHA-512", typeof data==="string"?te.encode(data):data); }
 
+/* FIPS 202 SHA3-512 — self-contained local implementation.
+   BigInt implementation is for learning/portable offline use; it is not
+   constant-time and is not a FIPS 140-validated cryptographic module. */
+const SHA3_MASK = (1n << 64n) - 1n;
+const SHA3_RC = [
+  "0000000000000001","0000000000008082","800000000000808a","8000000080008000",
+  "000000000000808b","0000000080000001","8000000080008081","8000000000008009",
+  "000000000000008a","0000000000000088","0000000080008009","000000008000000a",
+  "000000008000808b","800000000000008b","8000000000008089","8000000000008003",
+  "8000000000008002","8000000000000080","000000000000800a","800000008000000a",
+  "8000000080008081","8000000000008080","0000000080000001","8000000080008008"
+].map(x=>BigInt("0x"+x));
+const SHA3_ROT = [[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
+function sha3Rotl64(x,n){
+  if(n===0)return x;
+  const k=BigInt(n);
+  return ((x<<k)|(x>>(64n-k)))&SHA3_MASK;
+}
+function sha3Permute(state){
+  for(const rc of SHA3_RC){
+    const c=Array(5),d=Array(5),b=Array(25).fill(0n);
+    for(let x=0;x<5;x++)c[x]=state[x]^state[x+5]^state[x+10]^state[x+15]^state[x+20];
+    for(let x=0;x<5;x++)d[x]=c[(x+4)%5]^sha3Rotl64(c[(x+1)%5],1);
+    for(let y=0;y<5;y++)for(let x=0;x<5;x++)state[x+5*y]^=d[x];
+    for(let y=0;y<5;y++)for(let x=0;x<5;x++)b[y+5*((2*x+3*y)%5)]=sha3Rotl64(state[x+5*y],SHA3_ROT[x][y]);
+    for(let y=0;y<5;y++)for(let x=0;x<5;x++)state[x+5*y]=b[x+5*y]^((~b[(x+1)%5+5*y])&b[(x+2)%5+5*y]);
+    state[0]^=rc;
+  }
+}
+function sha3_512(data){
+  const bytes=typeof data==="string" ? te.encode(data) :
+    (data instanceof ArrayBuffer ? new Uint8Array(data) :
+    (ArrayBuffer.isView(data) ? new Uint8Array(data.buffer,data.byteOffset,data.byteLength) : new Uint8Array(data)));
+  const rate=72,state=Array(25).fill(0n);
+  let offset=0;
+  while(offset+rate<=bytes.length){
+    for(let i=0;i<rate;i++)state[Math.floor(i/8)]^=BigInt(bytes[offset+i])<<BigInt((i%8)*8);
+    sha3Permute(state); offset+=rate;
+  }
+  const block=new Uint8Array(rate);
+  block.set(bytes.slice(offset));
+  block[bytes.length-offset]^=0x06;
+  block[rate-1]^=0x80;
+  for(let i=0;i<rate;i++)state[Math.floor(i/8)]^=BigInt(block[i])<<BigInt((i%8)*8);
+  sha3Permute(state);
+  const out=new Uint8Array(64);
+  for(let i=0;i<64;i++)out[i]=Number((state[Math.floor(i/8)]>>BigInt((i%8)*8))&255n);
+  return out;
+}
+const SHA3_512_KAT_PASS =
+  buf2hex(sha3_512(""))==="a69f73cca23a9ac5c8b567dc185a756e97c982164fe25859e0d1dcc1475c80a615b2123af1f5f94c11e3e9402c3ac558f500199d95b6d3e301758586281dcd26" &&
+  buf2hex(sha3_512("abc"))==="b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0";
+
 async function pbkdf2(password, salt, iterations=200000, length=32){
   const baseKey = await subtle.importKey("raw", te.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"}, baseKey, length*8);
@@ -538,11 +591,11 @@ async function cryptoCapabilities(){
     webauthn: !!(window.isSecureContext && window.PublicKeyCredential),
     secureContext: !!window.isSecureContext,
     localStorage: false,
-    sha3_512: false,
+    sha3_512: SHA3_512_KAT_PASS,
   };
   try{ await subtle.generateKey({name:"Ed25519"},false,["sign","verify"]); out.ed25519=true; }catch{}
   try{ await subtle.generateKey({name:"X25519"},false,["deriveBits"]); out.x25519=true; }catch{}
-  try{ await subtle.digest("SHA3-512",te.encode("capability-check")); out.sha3_512=true; }catch{}
+
   try{ const k="__sovereign_memory_probe__"; localStorage.setItem(k,"1"); localStorage.removeItem(k); out.localStorage=true; }catch{}
   return out;
 }
@@ -1238,26 +1291,22 @@ const PRACTICE = {
     }
   },
   sha3_compare: {
-    title:"SHA-3-512 — native capability check",
+    title:"SHA-3-512 — local FIPS 202 implementation",
     render(){ return `
       <input id="px-input" placeholder="Type a phrase" value="${escape(App.ctx().lastMemoryText.slice(0,60)||"the truth lasts")}"/>
-      <div class="visual" id="px-out">Checking local SHA3-512 support…</div>
-      <p class="muted">Runs SHA3-512 only if the local platform exposes it. It never substitutes SHA-512 or SHA-256.</p>
+      <div class="visual" id="px-out">Running local SHA3-512 self-test…</div>
+      <p class="muted">Runs the bundled pure-JavaScript SHA3-512 implementation offline. Startup known-answer checks cover the empty message and "abc". BigInt implementation is educational/portable, not constant-time or FIPS 140 validated.</p>
     `;},
-    async bind(){
+    bind(){
       const i=$("#px-input"),o=$("#px-out"); let generation=0;
-      const run=async()=>{
+      const run=()=>{
         const current=++generation;
-        try{
-          const digest=await subtle.digest("SHA3-512",te.encode(i.value||" "));
-          if(current!==generation)return;
-          o.textContent=`SHA3-512 (64 bytes) · LOCAL EXECUTION\\n${buf2hex(digest)}`;
-        }catch(e){
-          if(current!==generation)return;
-          o.textContent="UNAVAILABLE · This runtime does not expose SHA3-512 through WebCrypto. No substitute algorithm was run. A verified bundled SHA-3 provider is required for offline execution.";
-        }
+        if(!SHA3_512_KAT_PASS){o.textContent="FAIL · SHA3-512 known-answer self-test failed. Output suppressed.";return;}
+        const digest=buf2hex(sha3_512(i.value||" "));
+        if(current!==generation)return;
+        o.textContent=`SHA3-512 · LOCAL EXECUTION · KAT PASS\\n${digest}`;
       };
-      i.addEventListener("input",run); await run();
+      i.addEventListener("input",run); run();
     }
   },
   blake3_concept: {

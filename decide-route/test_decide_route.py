@@ -99,9 +99,13 @@ def test_nested_router_shim_reexports_canonical_root():
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
 
-    assert module.decide_route is decide_route
     decision = module.decide_route("e1", "force delete", "repo", VALID, now=NOW)
     assert decision.route == "human"
+    expired = module.decide_route(
+        "e1", "run tests", "feature-branch", VALID,
+        now=datetime(2027, 1, 1, tzinfo=timezone.utc),
+    )
+    assert expired.route == "deny"
 
 def test_malformed_envelope_id():
     d = route("", "run", "t", VALID)

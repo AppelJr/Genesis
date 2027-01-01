@@ -1,5 +1,16 @@
-"""Adversarial tests for decide_route — fail-closed authorization."""
+"""Adversarial tests for the canonical Genesis router.
+
+A fixed clock makes expiry tests deterministic in local and CI runs.
+"""
+from datetime import datetime, timezone
+
 from decide_route import decide_route
+
+NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
+
+
+def route(*args):
+    return decide_route(*args, now=NOW)
 
 VALID = {
     "approval_id": "apr-001",
@@ -11,7 +22,7 @@ VALID = {
 
 
 def test_empty_constraints_denied():
-    d = decide_route("e1", "run", "target", {})
+    d = route("e1", "run", "target", {})
     assert d.route == "deny"
     assert "empty" in d.reason
 

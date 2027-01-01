@@ -76,6 +76,20 @@ def test_checked_in_fallback_event_provisional_digest_is_bound_to_body():
     assert event.provisional_sha256 == hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def test_checked_in_fallback_event_rejects_tampered_provisional_digest():
+    events_dir = Path(__file__).parent / "scar-ledger" / "events"
+    event_path = events_dir / "00000002.json"
+    data = json.loads(event_path.read_text(encoding="utf-8"))
+    data["provisional_sha256"] = "0" * 64
+    with pytest.raises(ChainBreak, match="provisional SHA-256 metadata mismatch"):
+        ScarLedger._event_from_data(
+            data,
+            expected_seq=2,
+            expected_prev=data["prev"],
+            label="00000002.json",
+        )
+
+
 def test_new_event_hash_is_blake3_512():
     digest = event_hash(GENESIS_PREV, 0, "2026-10-19T00:00:00Z", "test", "actor", {"k": 1})
     assert len(digest) == 128

@@ -11,7 +11,8 @@ import pytest
 
 from scar_ledger import (
     ScarLedger, ChainBreak, SignatureVerificationError,
-    event_hash, legacy_genesis_event_hash, SEED_DIGEST, GENESIS_PREV,
+    event_hash, legacy_genesis_event_hash, legacy_sha3_fallback_event_hash,
+    SEED_DIGEST, GENESIS_PREV,
 )
 
 
@@ -44,13 +45,35 @@ def test_checked_in_genesis_ledger_verifies_end_to_end():
     events_dir = Path(__file__).parent / "scar-ledger" / "events"
     ledger = ScarLedger.load_from_dir(events_dir)
     ledger.verify_disk()
-    assert len(ledger) == 2
+    assert len(ledger) == 3
     assert ledger._events[0].event_hash == "76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764"
     assert len(ledger._events[0].event_hash) == 64
     assert ledger.latest() is not None
-    assert ledger.latest().seq == 1
-    assert ledger.latest().event_hash == "5e0446838ef93c72d284cc9ffa22ade7fe8cfe5dc171cc8b39c05d19cb257d02d0ba9d1f9380ecbb9280a7f14dbf714cdb3c09d7840515237f82a60017b53ec6"
+    assert ledger.latest().seq == 2
+    assert ledger.latest().event_hash == "8f5838c47b192c9bcef175e3003ba8a648aabc1c70f5fcf48f40c68085dd302e8ed29ebb8f7b85b3aa6e6788cd7b91dd72a9eb3c7b1ae59fb1206b0f1178743c"
     assert len(ledger.latest().event_hash) == 128
+    assert ledger.latest().hash_algorithm == "sha3-512-FALLBACK"
+
+
+
+def test_legacy_sha3_fallback_profile_is_sequence_two_only():
+    with pytest.raises(ValueError, match="sequence-2"):
+        legacy_sha3_fallback_event_hash(
+            GENESIS_PREV, 3, "2026-12-31T21:15:00Z", "identity.challenge", "ai-ara", {}
+        )
+
+
+def test_checked_in_fallback_event_provisional_digest_is_bound_to_body():
+    events_dir = Path(__file__).parent / "scar-ledger" / "events"
+    ledger = ScarLedger.load_from_dir(events_dir)
+    event = ledger.latest()
+    assert event is not None
+    body = {
+        "seq": event.seq, "ts": event.ts, "kind": event.kind, "actor": event.actor,
+        "payload": event.payload, "prev": event.prev,
+    }
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    assert event.provisional_sha256 == hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def test_new_event_hash_is_blake3_512():

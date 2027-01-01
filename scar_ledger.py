@@ -420,6 +420,13 @@ class ScarLedger:
             if ev.hash_algorithm == LEGACY_FALLBACK_HASH_ALGORITHM:
                 if ev.seq != LEGACY_FALLBACK_EVENT_SEQ:
                     raise ChainBreak(f"seq {ev.seq}: legacy SHA3 fallback is not permitted")
+                canonical_body = _canon({
+                    "seq": ev.seq, "ts": ev.ts, "kind": ev.kind, "actor": ev.actor,
+                    "payload": ev.payload, "prev": ev.prev,
+                }).encode("utf-8")
+                expected_provisional = hashlib.sha256(canonical_body).hexdigest()
+                if ev.provisional_sha256 != expected_provisional:
+                    raise ChainBreak(f"seq {ev.seq}: provisional SHA-256 metadata mismatch")
                 expected_hash = legacy_sha3_fallback_event_hash(
                     ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload
                 )

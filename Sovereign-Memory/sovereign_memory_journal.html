@@ -1091,34 +1091,35 @@ verify with pub_key  ─►  TRUE / FALSE
 
   /* ============ 15. Falcon + Falcon Tree ============ */
   {
-    id:"falcon", name:"FN-DSA (Falcon)", emoji:"🦅", unlockAt:15, family:"Post-Quantum",
-    one:"Compact lattice signatures — smaller than ML-DSA, used where size matters.",
+    id:"falcon", name:"Falcon lineage → FN-DSA", emoji:"🦅", unlockAt:15, family:"Post-Quantum",
+    one:"Falcon is the Round 3 algorithm lineage; FN-DSA is its NIST standardization successor.",
     rungs:{
       story: ctx=>`
-        <div class="mnemonic">"The falcon's signature is small enough to tie to a leg. ML-DSA's is a scroll the falcon cannot carry. When size matters — embedded devices, blockchains, certificates — the falcon flies."</div>
-        <p>FN-DSA is the NIST working name for the Falcon-derived signature algorithm. FIPS 206 remains in development; it is not a finalized standard. Based on <b>NTRU lattices</b>. Signatures are ~666 bytes — much smaller than ML-DSA's 2.4 KB.</p>
+        <div class="mnemonic">"Keep the falcon in the family history; update the name of the standard without rewriting the past."</div>
+        <p><b>Falcon</b> was submitted to the NIST Post-Quantum Cryptography process in Round 3. <b>FN-DSA</b> is the Falcon-derived standardization effort associated with FIPS 206. FIPS 206 remains in development in this journal's standards snapshot; do not treat a Round 3 Falcon implementation as FN-DSA-conformant.</p>
+        <p>Falcon-512 signatures are approximately 666 bytes. Signature sizes depend on the parameter set; avoid comparing Falcon-512 with a generic ML-DSA figure.</p>
       `,
       why: ctx=>`
-        <h3>Falcon internal sampling tree</h3>
-        <p>Falcon's key generation builds a binary tree called the <b>Falcon tree</b>, used to sample short lattice vectors. The sampling tree is an internal mathematical structure; it does not create hierarchical signing or authorize descendants This does not represent hierarchical family signing or authorization.</p>
+        <h3>What the Falcon sampling tree actually does</h3>
+        <p>The tree is an internal structure used by Falcon's trapdoor-based sampling procedure to generate short lattice vectors. It is not a family tree, delegated-key hierarchy, or authorization mechanism.</p>
       `,
       how: ctx=>`
-        <div class="visual">Root key (Falcon master)
-       │
-   ┌───┴───┐
-   leaf    leaf       (children)
-   │       │
- ┌─┴─┐   ┌─┴─┐
-leaf leaf leaf leaf   (grandchildren)</div>
+        <div class="visual">Falcon lineage (historical algorithm)
+                  │
+                  ▼
+          FN-DSA standardization
+                  │
+          FIPS 206 work in progress</div>
+        <p>Algorithm lineage and standards conformance are separate facts. A library exposing Falcon Round 3 does not become an FN-DSA implementation merely by changing its label.</p>
       `,
       practice: { run:"falcon_concept" },
       mastery: {
         questions:[
-          { q:"Falcon signatures are smaller than ML-DSA's because they use…", a:1, opts:["AES","NTRU lattices","Elliptic curves","Hash trees"] },
-          { q:"Falcon trees enable…", a:2, opts:["Faster hashing","Smaller ciphertexts","Hierarchical signing structures","Quantum invisibility"] },
+          { q:"Falcon is best described as…", a:1, opts:["A symmetric cipher","A Round 3 post-quantum signature submission","A key-encapsulation mechanism","A Merkle tree"] },
+          { q:"Does a Falcon Round 3 implementation automatically prove FN-DSA conformance?", a:1, opts:["Yes, names are interchangeable","No; the standardization procedure and conformance evidence must match","Only when run offline","Only when paired with X25519"] },
         ]
       },
-      legacy: ctx=>`<div class="mnemonic">"A small signature can carry the weight of a name across generations, if the lineage is properly rooted."</div>`
+      legacy: ctx=>`<div class="mnemonic">"Preserve the Falcon lineage. Record the standard's evolution honestly. Never turn a historical implementation into a false conformance claim."</div>`
     }
   },
 

@@ -1693,7 +1693,7 @@ const App = {
     for(const memory of S.memories){
       for(const tag of (Array.isArray(memory.tags)?memory.tags:[])) addInterest(tag,3);
     }
-    // Analyze only recent journal text on this device; never transmit it.
+    // Analyze recent journal text locally; only aggregate categories are retained.
     const signals={
       technology:["code","software","computer","programming","technology","robot","ai","algorithm","cryptography"],
       music:["music","song","guitar","piano","band","melody","concert","drum"],
@@ -1725,30 +1725,518 @@ const App = {
       learningProfileVersion: 1,
     };
   },
-  ctxForTopic(t){
+
+  async init(){
+    this.applyTheme(S.prefs.theme || "midnight");
+    this.applyFont(S.prefs.font || "system");
+    this.renderAll();
+    this.bindGlobal();
+    if(!S.identity) this.openSetup();
+    this.refreshStreak();
+    // Recompute merkle root in background
+    if(S.memories.length){
+      S._cachedRoot = await merkleRoot(S.memories.map(m=>m.sha256));
+    }
+  },
+
+  bindGlobal(){
+    $("#photoInput").addEventListener("change", e=>this.onPhotoChosen(e));
+    $("#importFile").addEventListener("change", e=>this.importVault(e));
+    document.addEventListener("keydown", e=>{
+      if(e.key==="Escape") this.closeModal();
+      if((e.ctrlKey||e.metaKey) && e.key==="Enter") this.sealMemory();
+    });
+  },
+
+  /* ---------- THEME ---------- */
+  applyTheme(name){
+    const t = THEMES[name]; if(!t) return;
+    const r = document.documentElement.style;
+    r.setProperty("--bg-0",t.bg0); r.setProperty("--bg-1",t.bg1); r.setProperty("--bg-2",t.bg2);
+    r.setProperty("--accent",t.accent); r.setProperty("--accent-2",t.accent2);
+    r.setProperty("--text",t.text); r.setProperty("--text-dim",t.textDim);
+    S.prefs.theme = name; save();
+  },
+  applyFont(name){
+    document.documentElement.style.setProperty("--font", FONTS[name] || FONTS.system);
+    S.prefs.font = name; save();
+  },
+
+  openThemes(){
+    const swatches = Object.entries(THEMES).map(([k,t])=>`
+      <div style="text-align:center">
+        <div class="theme-swatch ${S.prefs.theme===k?"active":""}"
+             style="background:linear-gradient(135deg,${t.bg0},${t.bg1});box-shadow:inset 0 0 0 3px ${t.accent}"
+             onclick="App.applyTheme('${k}');App.openThemes()"></div>
+        <div class="muted" style="margin-top:6px;font-size:.78rem">${t.name}</div>
+      </div>
+    `).join("");
+    const fonts = Object.keys(FONTS).map(f=>`
+      <button class="${S.prefs.font===f?"primary":""}" onclick="App.applyFont('${f}');App.openThemes()">${f}</button>
+    `).join(" ");
+    this.modal(`
+      <h2>🎨 Theme & Font</h2>
+      <p class="muted">All themes are dark. No external fonts. Local everything.</p>
+      <div class="row" style="gap:12px;flex-wrap:wrap;justify-content:center;margin:18px 0">${swatches}</div>
+      <hr class="sep"/>
+      <div class="step-label">Font</div>
+      <div class="row" style="gap:8px">${fonts}</div>
+    `);
+  },
+
+  /* ---------- IDENTITY SETUP ---------- */
+  openSetup(){
+    const i = S.identity || {};
+    this.modal(`
+      <h2>👤 Sovereign Identity</h2>
+      <p class="muted">Your name and your cryptographic identity. Stored locally. Never sent anywhere. This is the seal that signs every memory.</p>
+      <div class="grid grid-2" style="margin-top:14px">
+        <div>
+          <div class="step-label">Name (or handle)</div>
+          <input id="id-name" placeholder="YourName" value="${escape(i.name||"")}"/>
+        </div>
+        <div>
+          <div class="step-label">Short handle</div>
+          <input id="id-handle" placeholder="ghost" value="${escape(i.handle||"")}"/>
+        </div>
+        <div>
+          <div class="step-label">Birth year (optional)</div>
+          <input id="id-year" type="number" min="1900" max="2100" value="${i.birthYear||""}"/>
+        </div>
+      </div>
+      ${i.fingerprint ? `
+        <div class="callout" style="margin-top:16px">
+          <b>Your existing identity fingerprint:</b>
+          <div class="kv">${i.fingerprint}</div>
+          <p class="muted" style="margin:6px 0 0">Algorithm: <b>${i.sigAlg || "unknown"}</b></p>
+          <p class="muted" style="margin:8px 0 0">Regenerating will replace all your keys. Old memories will keep their original signatures.</p>
+        </div>` : ""}
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:18px">
+        <button onclick="App.closeModal()">Cancel</button>
+        <button class="primary" onclick="App.saveIdentity()">${(i.mldsaPub || i.edPubJwk) ? "Save (keep keys)" : "Create identity"}</button>
+        ${(i.mldsaPub || i.edPubJwk) ? `<button class="danger" onclick="App.regenIdentity()">Regenerate keys</button>` : ""}
+      </div>
+    `);
+  },
+  async saveIdentity(){
+    const name = $("#id-name").value.trim();
+    const handle = $("#id-handle").value.trim();
+    const year = +$("#id-year").value || null;
+    if(!name){ this.toast("Pick a name first."); return; }
+    // Prefer live native ML-DSA-87. Fall back to Ed25519 only if native bridge is absent.
+    if(!S.identity?.mldsaPub && !S.identity?.edPubJwk){
+      const caps = await cryptoCapabilities();
+      try{
+        if(caps.mldsa87){
+          this.toast("Generating native ML-DSA-87 identity…");
+          const mldsa = await generateMLDSA87();
+          const fp = await mldsaFingerprint(mldsa.pub);
+          const x  = caps.x25519 ? await generateX25519() : null;
+          S.identity = {
+            name, handle, birthYear: year,
+            sigAlg: "ML-DSA-87",
+            mldsaPub: mldsa.pub, mldsaPriv: mldsa.priv,
+            edPubJwk: null, edPrivJwk: null,
+            xPubJwk: x?.pub, xPrivJwk: x?.priv,
+            fingerprint: fp, createdAt: new Date().toISOString(),
+          };
+        } else if(caps.ed25519){
+          this.toast("Native ML-DSA-87 unavailable — generating Ed25519 fallback…");
+          const ed = await generateEd25519();
+          const x  = caps.x25519 ? await generateX25519() : null;
+          const fp = buf2hex(await sha256(JSON.stringify(ed.pub))).slice(0,40);
+          S.identity = {
+            name, handle, birthYear: year,
+            sigAlg: "Ed25519",
+            mldsaPub: null, mldsaPriv: null,
+            edPubJwk: ed.pub, edPrivJwk: ed.priv,
+            xPubJwk: x?.pub, xPrivJwk: x?.priv,
+            fingerprint: fp, createdAt: new Date().toISOString(),
+          };
+        } else {
+          S.identity = { name, handle, birthYear: year, sigAlg: null, fingerprint: "unsupported", createdAt: new Date().toISOString() };
+        }
+      }catch(e){
+        this.toast("Key generation failed: " + (e.message||e));
+        S.identity = { name, handle, birthYear: year, fingerprint: "error", createdAt: new Date().toISOString() };
+      }
+    }else{
+      S.identity.name = name; S.identity.handle = handle; S.identity.birthYear = year;
+    }
+    save();
+    this.closeModal();
+    this.renderAll();
+    const alg = S.identity?.sigAlg || "none";
+    this.toast("✅ Identity sealed · " + alg);
+  },
+  async regenIdentity(){
+    if(!confirm("Replace your identity keys? Old signatures remain valid — new memories will sign with the new keys.")) return;
+    delete S.identity.mldsaPub; delete S.identity.mldsaPriv;
+    delete S.identity.edPubJwk; delete S.identity.edPrivJwk;
+    delete S.identity.xPubJwk; delete S.identity.xPrivJwk;
+    delete S.identity.fingerprint; delete S.identity.sigAlg;
+    await this.saveIdentity();
+  },
+
+  /* ---------- LINEAGE ---------- */
+  openLineage(){
+    const list = S.lineage.length
+      ? S.lineage.map(p=>`
+        <div class="heir">
+          <div class="av">${(p.name||"?")[0].toUpperCase()}</div>
+          <div class="info">
+            <div class="nm">${escape(p.name)}</div>
+            <div class="rel">${escape(p.relation||"")} ${p.birthYear?"· "+p.birthYear:""}</div>
+          </div>
+          <button class="danger" onclick="App.removeHeir(${JSON.stringify(p.id)})">Remove</button>
+        </div>
+      `).join("")
+      : `<div class="empty"><span class="ic">👪</span>No lineage yet. Add a child, a sibling, a friend — anyone you want to leave memories for.</div>`;
+    this.modal(`
+      <h2>👪 Lineage & Heirs</h2>
+      <p class="muted">Who will inherit these memories? Their names show up inside lessons — making the cryptography personal forever.</p>
+      <div style="margin:16px 0;display:grid;gap:8px">${list}</div>
+      <hr class="sep"/>
+      <div class="step-label">Add someone</div>
+      <div class="grid grid-3">
+        <input id="ln-name" placeholder="Name"/>
+        <input id="ln-rel" placeholder="Relation (daughter, son, friend…)"/>
+        <input id="ln-year" type="number" placeholder="Birth year"/>
+      </div>
+      <textarea id="ln-note" placeholder="A note about them — what makes them them." style="margin-top:8px;min-height:80px"></textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:14px">
+        <button class="primary" onclick="App.addHeir()">Add to lineage</button>
+      </div>
+    `);
+  },
+  addHeir(){
+    const name = $("#ln-name").value.trim(); if(!name){ this.toast("Name required"); return; }
+    S.lineage.push({
+      id: crypto.randomUUID(),
+      name, relation: $("#ln-rel").value.trim(),
+      birthYear: +$("#ln-year").value||null,
+      note: $("#ln-note").value.trim(),
+    });
+    save(); this.openLineage(); this.renderAll();
+    this.toast(`✅ ${name} added to lineage.`);
+  },
+  removeHeir(id){
+    if(!confirm("Remove from lineage?")) return;
+    S.lineage = S.lineage.filter(p=>p.id!==id);
+    save(); this.openLineage(); this.renderAll();
+  },
+
+  /* ---------- TAGS ---------- */
+  renderTags(){
+    const baseline = ["family","love","lesson","gratitude","work","loss","joy","truth"];
+    const memTags = new Set(S.memories.flatMap(m=>m.tags||[]));
+    const all = [...new Set([...baseline, ...memTags])];
+    $("#tagsRow").innerHTML = all.map(t=>`<span class="tag-chip" data-t="${escape(t)}" onclick="App.toggleTag('${escape(t)}',this)">${escape(t)}</span>`).join("");
+  },
+  toggleTag(t, el){ el.classList.toggle("active"); },
+
+  /* ---------- PHOTOS ---------- */
+  _pendingPhotos: [],
+  addPhoto(){ $("#photoInput").click(); },
+  async onPhotoChosen(e){
+    const files = [...e.target.files];
+    for(const f of files){
+      const dataUrl = await new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(f); });
+      this._pendingPhotos.push(dataUrl);
+    }
+    e.target.value = "";
+    this.renderPhotoStrip();
+  },
+  renderPhotoStrip(){
+    $("#photoStrip").innerHTML = this._pendingPhotos.map((d,i)=>`
+      <div class="photo-thumb" style="background-image:url(${d})">
+        <button onclick="App.removePending(${i})" title="remove">×</button>
+      </div>
+    `).join("");
+  },
+  removePending(i){ this._pendingPhotos.splice(i,1); this.renderPhotoStrip(); },
+
+  /* ---------- VOICE ---------- */
+  recordVoice(){
+    if(!("webkitSpeechRecognition" in window) && !("SpeechRecognition" in window)){
+      this.toast("Voice recognition not supported in this browser.");
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const r = new SR();
+    r.continuous = true; r.interimResults = true; r.lang = navigator.language || "en-US";
+    const ta = $("#memoryText");
+    const start = ta.value ? ta.value+" " : "";
+    let last = "";
+    const btn = $("#voiceBtn"); btn.textContent="⏹️ Stop"; btn.classList.add("primary");
+    r.onresult = e=>{
+      let interim="", final="";
+      for(const res of e.results){ (res.isFinal?final+=res[0].transcript+" ":interim+=res[0].transcript); }
+      ta.value = start + final + interim;
+      last = final;
+    };
+    r.onend = ()=>{ btn.textContent="🎙️ Voice"; btn.classList.remove("primary"); };
+    r.onerror = ()=>{ btn.textContent="🎙️ Voice"; btn.classList.remove("primary"); };
+    r.start();
+    btn.onclick = ()=>{ r.stop(); btn.onclick = ()=>this.recordVoice(); };
+  },
+  speakMemory(){
+    const text = $("#memoryText").value.trim();
+    if(!text){ this.toast("Write something first."); return; }
+    if(!window.speechSynthesis){ this.toast("Speech synthesis not supported."); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.95; u.pitch = 1.0;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  },
+
+  /* ---------- SEAL MEMORY ---------- */
+  async sealMemory(){
+    const text = $("#memoryText").value.trim();
+    if(!text){ this.toast("Write something first."); return; }
+    if(!S.identity){ this.toast("Set up your identity first."); this.openSetup(); return; }
+    const tags = [...document.querySelectorAll(".tag-chip.active")].map(e=>e.dataset.t);
+    const sha256Hex = buf2hex(await sha256(text));
+    const sha512Hex = buf2hex(await sha512(text));
+    let signature = null;
+    let sigAlg = null;
+    try{
+      const result = await sovereignSign(text, S.identity);
+      signature = result.signature;
+      sigAlg = result.alg;
+    }catch(e){
+      this.toast("Sign failed: " + (e.message||e));
+      return;
+    }
+    if(!signature){
+      this.toast("No signing key available. Create identity first.");
+      return;
+    }
+    const memory = {
+      id: crypto.randomUUID(),
+      text,
+      photos: this._pendingPhotos.slice(),
+      created: new Date().toISOString(),
+      sha256: sha256Hex,
+      sha512: sha512Hex,
+      signature,
+      sigAlg,
+      signerFp: S.identity.fingerprint || null,
+      tags,
+    };
+    S.memories.push(memory);
+    // streak
+    const today = new Date().toDateString();
+    const lastDay = S.stats.lastSeal ? new Date(S.stats.lastSeal).toDateString() : null;
+    const yest = new Date(Date.now()-86400000).toDateString();
+    if(lastDay===today){} else if(lastDay===yest) S.stats.streak++; else S.stats.streak=1;
+    S.stats.lastSeal = new Date().toISOString();
+    S._cachedRoot = await merkleRoot(S.memories.map(m=>m.sha256));
+    save();
+    this._pendingPhotos = [];
+    $("#memoryText").value = "";
+    $("#photoStrip").innerHTML = "";
+    document.querySelectorAll(".tag-chip.active").forEach(e=>e.classList.remove("active"));
+    this.confetti();
+    this.toast("🔏 Memory sealed · " + (sigAlg || "signed"));
+    this.renderAll();
+  },
+
+  /* ---------- TIME CAPSULE ---------- */
+  openCapsule(){
+    const heirs = S.lineage.length ? S.lineage.map(h=>`<option value="${escape(h.id)}">${escape(h.name)} (${escape(h.relation||"—")})</option>`).join("") : `<option value="">(add lineage first)</option>`;
+    const list = S.capsules.length ? S.capsules.map(c=>{
+      const due = new Date(c.unlockDate); const now = new Date();
+      const unlocked = now>=due;
+      const recipient = S.lineage.find(h=>h.id===c.recipient)?.name || "—";
+      return `
+        <div class="capsule ${unlocked?"unlocked":""}">
+          <div class="clock">${unlocked?"🔓":"⏳"}</div>
+          <div style="flex:1;min-width:0">
+            <div><b>For ${escape(recipient)}</b> · ${unlocked?"<span style='color:var(--good)'>unlocked</span>":"unlocks "+due.toLocaleDateString()}</div>
+            <div class="muted">${escape(c.hint||"")}</div>
+          </div>
+          ${unlocked
+            ? `<button class="primary" onclick="App.openCapsuleRead('${c.id}')">Open</button>`
+            : `<button onclick="App.openCapsuleRead('${c.id}')">Try open</button>`}
+        </div>
+      `;
+    }).join("") : `<div class="empty"><span class="ic">⏳</span>No capsules sealed yet.</div>`;
+    this.modal(`
+      <h2>⏳ Time Capsule</h2>
+      <p class="muted">Encrypt a message today, unlockable on any future date. The message is sealed with AES-GCM using a key derived from a passphrase you set — keep that passphrase somewhere your descendants will find it.</p>
+      <div class="step-label">For</div>
+      <select id="cap-rec">${heirs}</select>
+      <div class="step-label" style="margin-top:10px">Unlock date</div>
+      <input id="cap-date" type="date" value="${new Date(Date.now()+86400000*365).toISOString().slice(0,10)}"/>
+      <div class="step-label" style="margin-top:10px">Hint (visible before unlock)</div>
+      <input id="cap-hint" placeholder="e.g. 'For your 21st birthday'"/>
+      <div class="step-label" style="margin-top:10px">Passphrase (record this carefully)</div>
+      <input id="cap-pw" placeholder="A phrase only you & them will know"/>
+      <div class="step-label" style="margin-top:10px">Message</div>
+      <textarea id="cap-msg" placeholder="Words for the future…" style="min-height:120px"></textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:12px">
+        <button class="primary" onclick="App.sealCapsule()">🔏 Seal capsule</button>
+      </div>
+      <hr class="sep"/>
+      <div class="step-label">Existing capsules</div>
+      <div style="display:grid;gap:8px;margin-top:8px">${list}</div>
+    `);
+  },
+  async sealCapsule(){
+    const rec = $("#cap-rec").value;
+    const date = $("#cap-date").value;
+    const hint = $("#cap-hint").value.trim();
+    const pw = $("#cap-pw").value;
+    const msg = $("#cap-msg").value.trim();
+    if(!pw || !msg || !date){ this.toast("Date, passphrase, and message are required."); return; }
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const key = await pbkdf2(pw, salt, 200000);
+    const packet = await aesEncryptString(msg, key);
+    S.capsules.push({
+      id: crypto.randomUUID(),
+      recipient: rec, unlockDate: date, hint,
+      ciphertext: packet.ct, iv: packet.iv, salt: b64(salt),
+      created: new Date().toISOString(),
+    });
+    save(); this.toast("⏳ Capsule sealed."); this.openCapsule(); this.renderAll();
+  },
+  async openCapsuleRead(id){
+    const c = S.capsules.find(x=>x.id===id); if(!c) return;
+    const due = new Date(c.unlockDate), now = new Date();
+    const unlocked = now>=due;
+    const pw = prompt(`${unlocked?"Unlocked.":"⚠️ Date hasn't arrived yet ("+due.toLocaleDateString()+")."}\n\nEnter passphrase to open:`);
+    if(pw===null) return;
+    try{
+      const key = await pbkdf2(pw, b64d(c.salt), 200000);
+      const text = await aesDecryptString({iv:c.iv,ct:c.ciphertext}, key);
+      this.modal(`<h2>📜 Capsule opened</h2><p class="muted">${due.toLocaleDateString()} · ${escape(c.hint||"")}</p><div class="visual" style="font-family:var(--font);color:var(--text);white-space:pre-wrap">${escape(text)}</div>`);
+    }catch{
+      this.toast("❌ Wrong passphrase.");
+    }
+  },
+
+  /* ---------- ACADEMY ---------- */
+  renderTopics(){
+    const grid = $("#topicGrid");
+    grid.innerHTML = TOPICS.map(t=>{
+      const unlocked = S.memories.length >= t.unlockAt;
+      const p = S.progress[t.id] || {};
+      const mastered = !!(p.story && p.why && p.how && p.practice && (p.mastery||0)>=t.rungs.mastery.questions.length && p.legacy);
+      const dots = ["story","why","how","practice","legacy"].map(k=>`<div class="dot ${p[k]?"on":""}"></div>`).join("");
+      return `
+        <div class="topic ${unlocked?"":"locked"} ${mastered?"mastered":""}"
+             onclick="${unlocked?`App.openTopic('${t.id}')`:""}">
+          <div class="topic-emoji">${t.emoji}</div>
+          <h3>${t.name}</h3>
+          <div class="muted" style="font-size:.85rem;min-height:38px">${unlocked ? t.one : `Unlocks at ${t.unlockAt} sealed memor${t.unlockAt===1?"y":"ies"}`}</div>
+          <div class="meta">${t.family} ${mastered?"· ⭐ mastered":""}</div>
+          <div class="mastery-dots">${dots}</div>
+        </div>
+      `;
+    }).join("");
+    const done = TOPICS.filter(t=>{const p=S.progress[t.id]||{};return p.story&&p.why&&p.how&&p.practice&&p.legacy&&(p.mastery||0)>=t.rungs.mastery.questions.length;}).length;
+    $("#progressText").textContent = `${done} / ${TOPICS.length} topics mastered`;
+    $("#progressFill").style.width = (done/TOPICS.length*100)+"%";
+    const masteryLevels = ["Apprentice","Initiate","Practitioner","Adept","Master","Sovereign"];
+    $("#masteryPill").textContent = masteryLevels[Math.min(masteryLevels.length-1, Math.floor(done/3))];
+  },
+
+  _currentTopic: null,
+  _currentRung: 0,
+  RUNGS: ["story","why","how","practice","mastery","legacy"],
+  RUNG_LABELS: {story:"Story",why:"Why",how:"How",practice:"Practice",mastery:"Mastery",legacy:"Legacy"},
+
+  openTopic(id){
+    const t = TOPICS.find(x=>x.id===id); if(!t) return;
+    this._currentTopic = t;
+    this._currentRung = 0;
+    this.renderRung();
+  },
+
+  renderRung(){
+    const t = this._currentTopic;
+    const rung = this.RUNGS[this._currentRung];
+    const ctx = this.ctxForTopic(t);
+    const p = S.progress[t.id] = S.progress[t.id] || {};
+    const stepperHtml = this.RUNGS.map((r,i)=>{
+      const status = i<this._currentRung ? "done" : (i===this._currentRung?"active":"");
+      return `<div class="step ${status}" title="${this.RUNG_LABELS[r]}"></div>`;
+    }).join("");
+    let body = "";
+    if(rung==="practice"){
+      const code = t.rungs.practice?.run;
+      const px = PRACTICE[code];
+      if(px){
+        const ctxName = App.ctx().name;
+        body = `<div class="lesson-body">
+          <p class="muted">${ctxName?`${ctxName}, this practice uses your real data.`:`Hands-on with real WebCrypto.`}</p>
+          <h3>${px.title}</h3>
+          ${px.render()}
+        </div>`;
+      }
+    } else if(rung==="mastery"){
+      const qs = t.rungs.mastery.questions;
+      body = `<div class="lesson-body">
+        <p class="muted">Answer to lock in mastery. Wrong answers reset — get them all right to advance.</p>
+        ${qs.map((q,qi)=>`
+          <div class="quiz-q" data-correct="${q.a}">
+            <div class="q">${qi+1}. ${escape(q.q)}</div>
+            ${q.opts.map((o,oi)=>`<button class="quiz-opt" onclick="App.answer(this, ${qi}, ${oi})">${escape(o)}</button>`).join(""  ctxForTopic(t){
     const c = this.ctx();
     const interestNames=c.interests.map(x=>x.tag);
     const analogies=[
       {match:["music"],label:"music",text:"Think of a cryptographic fingerprint like the fingerprint of a recording: a tiny change in the source produces a different digest."},
-      {match:["technology","programming","software","computers"],label:"technology",text:"Think of the algorithm as a deterministic component in a software stack: inputs, outputs, invariants, and tests must all line up."},
-      {match:["art","design","photography"],label:"art and design",text:"Think of the result as provenance for a creative work: integrity can show whether bytes changed, but not whether the work is truthful or authorized."},
-      {match:["nature"],label:"nature",text:"Think of the structure as a branching system: local changes propagate toward a root summary, but the root alone does not prove the source was honest."},
-      {match:["sports"],label:"sports",text:"Think of verification like checking a recorded result against the rules: a confident claim is not a valid result without evidence."},
-      {match:["gaming"],label:"games",text:"Think of the lesson as a game mechanic with explicit rules: passing a check is not the same as having permission to perform an action."},
+      {match:["technology","programming","software","computers"],label:"technology",text:"Think of the algorithm as a deterministic component in a software stack: inputs, outputs, invariants, and tests must line up."},
+      {match:["art","design","photography"],label:"art and design",text:"Integrity can show whether bytes changed, but it cannot prove the creative work is truthful or authorized."},
+      {match:["nature"],label:"nature",text:"Think of a branching system: local changes propagate toward a root summary, but the root alone does not prove the source was honest."},
+      {match:["sports"],label:"sports",text:"Think of verification like checking a recorded result against the rules: confidence is not a valid result without evidence."},
+      {match:["gaming"],label:"games",text:"Think of the lesson as a game mechanic with explicit rules: passing a check is not the same as having permission."},
       {match:["family"],label:"family",text:"Think of recovery and inheritance as separate responsibilities: recovering a key does not grant authority to use it."},
       {match:["travel"],label:"travel",text:"Think of trust like a route with verified checkpoints: reaching a destination does not prove every segment was safe."},
-      {match:["cooking"],label:"cooking",text:"Think of cryptographic parameters like a recipe: changing one ingredient or measurement changes the result, so record exact inputs."}
+      {match:["cooking"],label:"cooking",text:"Think of cryptographic parameters like a recipe: exact inputs and measurements matter."}
     ];
     const selected=analogies.find(x=>interestNames.some(tag=>x.match.includes(tag)));
     const interestLine=selected
       ? "Learning lens · "+selected.label+". "+selected.text
       : interestNames.length
-        ? "Your journal is learning from these saved interests: "+interestNames.join(", ")+". Tag future memories to refine the examples and analogies."
-        : "Your learning profile is still forming. It is inferred locally from memory text and tags; add or tag memories to refine your examples.";
+        ? "Your journal is learning from these saved interests: "+interestNames.join(", ")+". Tag future memories to refine the examples."
+        : "Your learning profile is forming locally from memory text and tags. Add or tag memories to refine examples.";
     return {
       ...c,
       interestNames,
       learningLens:selected?.label||"emerging",
+      interestLine,
+      nameHashShort: c.name ? "(will compute)" : "(set identity first)",
+    };
+  },muted" style="border-left:2px solid var(--accent);padding:8px 10px">${escape(ctx.interestLine)}</p>` : ""}
+      ${body}
+      <div class="row" style="justify-content:space-between;margin-top:20px;gap:6px">
+        <button onclick="App.prevRung()" ${isFirst?"disabled":""}>← Back</button>
+        <div class="muted" style="font-size:.78rem">Rung ${this._currentRung+1} of ${this.RUNGS.length}</div>
+        <button class="primary" onclick="App.nextRung()">${isLast?"Finish ⭐":"Next →"}</button>
+      </div>
+    `);
+    // Bind practice
+    if(rung==="practice"){
+      const code = t.rungs.practice?.run;
+      const px = PRACTICE[code];
+      if(px?.bind) px.bind();
+    }
+    // Mark non-practice/non-mastery rungs as visited
+    if(rung!=="mastery"){
+      p[rung] = true; save();
+    }
+  },
+
+  ctxForTopic(t){
+    const c = this.ctx();
+    const interestNames=c.interests.map(x=>x.tag);
+    const interestLine=interestNames.length
+      ? "Your journal's saved interests: "+interestNames.join(", ")+". This lesson should use examples and analogies connected to those interests."
+      : "Your learning profile is still forming. Add memories and tags to let the journal adapt examples to your interests.";
+    return {
+      ...c,
+      interestNames,
       interestLine,
       nameHashShort: c.name ? "(will compute)" : "(set identity first)",
     };

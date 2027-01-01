@@ -2181,34 +2181,23 @@ const App = {
         ${qs.map((q,qi)=>`
           <div class="quiz-q" data-correct="${q.a}">
             <div class="q">${qi+1}. ${escape(q.q)}</div>
-            ${q.opts.map((o,oi)=>`<button class="quiz-opt" onclick="App.answer(this, ${qi}, ${oi})">${escape(o)}</button>`).join(""  ctxForTopic(t){
-    const c = this.ctx();
-    const interestNames=c.interests.map(x=>x.tag);
-    const analogies=[
-      {match:["music"],label:"music",text:"Think of a cryptographic fingerprint like the fingerprint of a recording: a tiny change in the source produces a different digest."},
-      {match:["technology","programming","software","computers"],label:"technology",text:"Think of the algorithm as a deterministic component in a software stack: inputs, outputs, invariants, and tests must line up."},
-      {match:["art","design","photography"],label:"art and design",text:"Integrity can show whether bytes changed, but it cannot prove the creative work is truthful or authorized."},
-      {match:["nature"],label:"nature",text:"Think of a branching system: local changes propagate toward a root summary, but the root alone does not prove the source was honest."},
-      {match:["sports"],label:"sports",text:"Think of verification like checking a recorded result against the rules: confidence is not a valid result without evidence."},
-      {match:["gaming"],label:"games",text:"Think of the lesson as a game mechanic with explicit rules: passing a check is not the same as having permission."},
-      {match:["family"],label:"family",text:"Think of recovery and inheritance as separate responsibilities: recovering a key does not grant authority to use it."},
-      {match:["travel"],label:"travel",text:"Think of trust like a route with verified checkpoints: reaching a destination does not prove every segment was safe."},
-      {match:["cooking"],label:"cooking",text:"Think of cryptographic parameters like a recipe: exact inputs and measurements matter."}
-    ];
-    const selected=analogies.find(x=>interestNames.some(tag=>x.match.includes(tag)));
-    const interestLine=selected
-      ? "Learning lens · "+selected.label+". "+selected.text
-      : interestNames.length
-        ? "Your journal is learning from these saved interests: "+interestNames.join(", ")+". Tag future memories to refine the examples."
-        : "Your learning profile is forming locally from memory text and tags. Add or tag memories to refine examples.";
-    return {
-      ...c,
-      interestNames,
-      learningLens:selected?.label||"emerging",
-      interestLine,
-      nameHashShort: c.name ? "(will compute)" : "(set identity first)",
-    };
-  },muted" style="border-left:2px solid var(--accent);padding:8px 10px">${escape(ctx.interestLine)}</p>` : ""}
+            ${q.opts.map((o,oi)=>`<button class="quiz-opt" onclick="App.answer(this, ${qi}, ${oi})">${escape(o)}</button>`).join("")}
+          </div>
+        `).join("")}
+        <div id="quiz-result" class="muted" style="margin-top:10px"></div>
+      </div>`;
+    } else {
+      const fn = t.rungs[rung];
+      body = `<div class="lesson-body">${fn(ctx)}</div>`;
+    }
+
+    const isLast = this._currentRung === this.RUNGS.length-1;
+    const isFirst = this._currentRung === 0;
+    this.modal(`
+      <div class="step-label">${t.family} · ${t.name}</div>
+      <h2>${t.emoji} ${this.RUNG_LABELS[rung]}</h2>
+      <div class="stepper">${stepperHtml}</div>
+      ${ctx.interestLine ? `<p class="muted" style="border-left:2px solid var(--accent);padding:8px 10px">${escape(ctx.interestLine)}</p>` : ""}
       ${body}
       <div class="row" style="justify-content:space-between;margin-top:20px;gap:6px">
         <button onclick="App.prevRung()" ${isFirst?"disabled":""}>← Back</button>

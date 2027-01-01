@@ -91,9 +91,13 @@ class Investigation:
     mismatch: Mismatch
     opened_by: str
     opened_at: datetime
-    deadline: datetime
+    _deadline: datetime
     evidence_locator: str
     ledger: AppendOnlyInvestigationLedger
+    @property
+    def deadline(self) -> datetime:
+        return self._deadline
+
     state: InvestigationState = InvestigationState.DETECTED
     _sequence: int = 0
     _event_counter: int = 0

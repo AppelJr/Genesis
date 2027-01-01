@@ -16,7 +16,7 @@ import stat
 import subprocess
 import tempfile
 from contextlib import contextmanager
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
@@ -60,6 +60,26 @@ def event_hash(prev: str, seq: int, ts: str, kind: str, actor: str, payload: dic
     return blake3((prev + _canon(body)).encode("utf-8")).hexdigest(length=64)
 
 
+# One historical event (sequence 2) was created by an offline logger that
+# explicitly recorded SHA3-512 fallback use. Verify that immutable legacy
+# record with its declared historical profile; never use this profile for new
+# events. All newly appended events continue to use BLAKE3-512.
+LEGACY_FALLBACK_EVENT_SEQ = 2
+LEGACY_FALLBACK_HASH_ALGORITHM = "sha3-512-FALLBACK"
+
+
+def legacy_sha3_fallback_event_hash(
+    prev: str, seq: int, ts: str, kind: str, actor: str, payload: dict
+) -> str:
+    """Verify only the recorded sequence-2 SHA3-512 fallback event."""
+    if seq != LEGACY_FALLBACK_EVENT_SEQ:
+        raise ValueError("SHA3 fallback is reserved for the immutable historical sequence-2 event")
+    body = {"seq": seq, "ts": ts, "kind": kind, "actor": actor, "payload": payload, "prev": prev}
+    # Historical event 2 hashed canonical JSON (which itself contains prev),
+    # without the extra prev prefix used by the current BLAKE3-512 profile.
+    return hashlib.sha3_512(_canon(body).encode("utf-8")).hexdigest()
+
+
 @dataclass(frozen=True)
 class ScarEvent:
     seq: int
@@ -69,9 +89,27 @@ class ScarEvent:
     payload: dict
     prev: str
     event_hash: str
+    hash_algorithm: str = "BLAKE3-512"
+    provisional_sha256: str | None = None
+    note: str | None = None
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        data = {
+            "seq": self.seq,
+            "ts": self.ts,
+            "kind": self.kind,
+            "actor": self.actor,
+            "payload": self.payload,
+            "prev": self.prev,
+            "event_hash": self.event_hash,
+        }
+        if self.hash_algorithm != "BLAKE3-512":
+            data["hash_algorithm"] = self.hash_algorithm
+            if self.provisional_sha256 is not None:
+                data["provisional_sha256"] = self.provisional_sha256
+            if self.note is not None:
+                data["note"] = self.note
+        return data
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), indent=2, sort_keys=True, ensure_ascii=False)
@@ -142,6 +180,9 @@ class ScarLedger:
             ev = ScarEvent(
                 seq=data["seq"], ts=data["ts"], kind=data["kind"], actor=data["actor"],
                 payload=data["payload"], prev=data["prev"], event_hash=data["event_hash"],
+                hash_algorithm=data.get("hash_algorithm", "BLAKE3-512"),
+                provisional_sha256=data.get("provisional_sha256"),
+                note=data.get("note"),
             )
         except (KeyError, TypeError) as exc:
             raise ChainBreak(f"{label}: missing or invalid event fields: {exc}") from exc
@@ -154,11 +195,27 @@ class ScarLedger:
             raise ChainBreak(f"{label}: invalid actor or payload")
         if ev.prev != expected_prev:
             raise ChainBreak(f"{label}: predecessor mismatch")
-        expected_hash = (
-            legacy_genesis_event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
-            if label == "genesis-event.json"
-            else event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
-        )
+        if ev.hash_algorithm == LEGACY_FALLBACK_HASH_ALGORITHM:
+            if ev.seq != LEGACY_FALLBACK_EVENT_SEQ or label != "00000002.json":
+                raise ChainBreak(f"{label}: legacy SHA3 fallback is not permitted for this event")
+            canonical_body = _canon({
+                "seq": ev.seq, "ts": ev.ts, "kind": ev.kind, "actor": ev.actor,
+                "payload": ev.payload, "prev": ev.prev,
+            }).encode("utf-8")
+            expected_provisional = hashlib.sha256(canonical_body).hexdigest()
+            if ev.provisional_sha256 != expected_provisional:
+                raise ChainBreak(f"{label}: provisional SHA-256 metadata mismatch")
+            expected_hash = legacy_sha3_fallback_event_hash(
+                ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload
+            )
+        elif ev.hash_algorithm == "BLAKE3-512":
+            expected_hash = (
+                legacy_genesis_event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+                if label == "genesis-event.json"
+                else event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+            )
+        else:
+            raise ChainBreak(f"{label}: unsupported hash algorithm profile {ev.hash_algorithm!r}")
         if ev.event_hash != expected_hash:
             raise ChainBreak(f"{label}: event hash mismatch")
         return ev
@@ -360,11 +417,27 @@ class ScarLedger:
                 raise ChainBreak(f"seq gap: expected {i}, got {ev.seq}")
             if ev.prev != prev:
                 raise ChainBreak(f"seq {ev.seq}: prev mismatch")
-            expected_hash = (
-                legacy_genesis_event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
-                if self._genesis_path is not None and ev.seq == 0
-                else event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
-            )
+            if ev.hash_algorithm == LEGACY_FALLBACK_HASH_ALGORITHM:
+                if ev.seq != LEGACY_FALLBACK_EVENT_SEQ:
+                    raise ChainBreak(f"seq {ev.seq}: legacy SHA3 fallback is not permitted")
+                canonical_body = _canon({
+                    "seq": ev.seq, "ts": ev.ts, "kind": ev.kind, "actor": ev.actor,
+                    "payload": ev.payload, "prev": ev.prev,
+                }).encode("utf-8")
+                expected_provisional = hashlib.sha256(canonical_body).hexdigest()
+                if ev.provisional_sha256 != expected_provisional:
+                    raise ChainBreak(f"seq {ev.seq}: provisional SHA-256 metadata mismatch")
+                expected_hash = legacy_sha3_fallback_event_hash(
+                    ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload
+                )
+            elif ev.hash_algorithm == "BLAKE3-512":
+                expected_hash = (
+                    legacy_genesis_event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+                    if self._genesis_path is not None and ev.seq == 0
+                    else event_hash(ev.prev, ev.seq, ev.ts, ev.kind, ev.actor, ev.payload)
+                )
+            else:
+                raise ChainBreak(f"seq {ev.seq}: unsupported hash algorithm profile {ev.hash_algorithm!r}")
             if expected_hash != ev.event_hash:
                 raise ChainBreak(f"seq {ev.seq}: hash mismatch")
             prev = ev.event_hash

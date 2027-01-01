@@ -535,10 +535,15 @@ async function cryptoCapabilities(){
     ed25519: false,
     x25519: false,
     mldsa87: hasNativeMLDSA(),
-    webauthn: !!(window.PublicKeyCredential)
+    webauthn: !!(window.isSecureContext && window.PublicKeyCredential),
+    secureContext: !!window.isSecureContext,
+    localStorage: false,
+    sha3_512: false,
   };
   try{ await subtle.generateKey({name:"Ed25519"},false,["sign","verify"]); out.ed25519=true; }catch{}
   try{ await subtle.generateKey({name:"X25519"},false,["deriveBits"]); out.x25519=true; }catch{}
+  try{ await subtle.digest("SHA3-512",te.encode("capability-check")); out.sha3_512=true; }catch{}
+  try{ const k="__sovereign_memory_probe__"; localStorage.setItem(k,"1"); localStorage.removeItem(k); out.localStorage=true; }catch{}
   return out;
 }
 

@@ -385,7 +385,7 @@ This memory will be cryptographically sealed and can be passed to your children,
    SOVEREIGN MEMORY · APP
    ============================================================ */
 
-const VERSION = "2.2.0";
+const VERSION = "2.3.0";
 const STORAGE_KEY = "sovereign_v2";
 
 /* ---------- THEMES (dark only, no orange — SCAR) ---------- */
@@ -1685,10 +1685,39 @@ const App = {
     const id = S.identity;
     const last = S.memories[S.memories.length-1];
     const counts = new Map();
+    const addInterest=(tag,weight=1)=>{
+      const value=String(tag||"").trim().toLowerCase();
+      if(value) counts.set(value,(counts.get(value)||0)+weight);
+    };
+    // Explicit user tags carry more weight than inferred keywords.
+    for(const memory of S.memories){
+      for(const tag of (Array.isArray(memory.tags)?memory.tags:[])) addInterest(tag,3);
+    }
+    // Lightweight local inference from recent journal text. Text is never sent
+    // anywhere; only aggregate category scores enter the learning context.
+    const signals={
+      technology:["code","software","computer","programming","technology","robot","ai","algorithm","cryptography"],
+      music:["music","song","guitar","piano","band","melody","concert","drum"],
+      art:["art","drawing","painting","design","sculpture","photography","creative"],
+      nature:["nature","forest","ocean","mountain","garden","wildlife","hiking","weather"],
+      sports:["football","basketball","soccer","baseball","tennis","training","team","game"],
+      gaming:["game","gaming","console","quest","level","character","rpg"],
+      family:["family","child","children","parent","grandchild","grandchildren","home"],
+      travel:["travel","trip","country","city","flight","journey","vacation"],
+      cooking:["cook","cooking","recipe","kitchen","baking","food","meal"]
+    };
+    for(const memory of S.memories.slice(-40)){
+      const words=String(memory.text||"").toLowerCase();
+      for(const [category,terms] of Object.entries(signals)){
+        const hits=terms.reduce((n,term)=>n+(new RegExp("\\b"+term.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\    const counts = new Map();
     for(const memory of S.memories){
       for(const tag of (Array.isArray(memory.tags)?memory.tags:[])){
         const value=String(tag||"").trim();
         if(value) counts.set(value,(counts.get(value)||0)+1);
+      }
+    }
+    const interests=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,6).map(([tag,count])=>({tag,count}));")+"\\b","g").exec(words)?1:0),0);
+        if(hits) addInterest(category,Math.min(3,hits));
       }
     }
     const interests=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,6).map(([tag,count])=>({tag,count}));
@@ -2199,12 +2228,27 @@ const App = {
   ctxForTopic(t){
     const c = this.ctx();
     const interestNames=c.interests.map(x=>x.tag);
-    const interestLine=interestNames.length
-      ? "Your journal's saved interests: "+interestNames.join(", ")+". This lesson should use examples and analogies connected to those interests."
-      : "Your learning profile is still forming. Add memories and tags to let the journal adapt examples to your interests.";
+    const analogies=[
+      {match:["music"],label:"music",text:"Think of a cryptographic fingerprint like the fingerprint of a recording: a tiny change in the source produces a different digest."},
+      {match:["technology","programming","software","computers"],label:"technology",text:"Think of the algorithm as a deterministic component in a software stack: inputs, outputs, invariants, and tests must all line up."},
+      {match:["art","design","photography"],label:"art and design",text:"Think of the result as provenance for a creative work: integrity can show whether bytes changed, but not whether the work is truthful or authorized."},
+      {match:["nature"],label:"nature",text:"Think of the structure as a branching system: local changes propagate toward a root summary, but the root alone does not prove the source was honest."},
+      {match:["sports"],label:"sports",text:"Think of verification like checking a recorded result against the rules: a confident claim is not a valid result without evidence."},
+      {match:["gaming"],label:"games",text:"Think of the lesson as a game mechanic with explicit rules: passing a check is not the same as having permission to perform an action."},
+      {match:["family"],label:"family",text:"Think of recovery and inheritance as separate responsibilities: recovering a key does not grant authority to use it."},
+      {match:["travel"],label:"travel",text:"Think of trust like a route with verified checkpoints: reaching a destination does not prove every segment was safe."},
+      {match:["cooking"],label:"cooking",text:"Think of cryptographic parameters like a recipe: changing one ingredient or measurement changes the result, so record exact inputs."}
+    ];
+    const selected=analogies.find(x=>interestNames.some(tag=>x.match.includes(tag)));
+    const interestLine=selected
+      ? "Learning lens · "+selected.label+". "+selected.text
+      : interestNames.length
+        ? "Your journal is learning from these saved interests: "+interestNames.join(", ")+". Tag future memories to refine the examples and analogies."
+        : "Your learning profile is still forming. It is inferred locally from memory text and tags; add or tag memories to refine your examples.";
     return {
       ...c,
       interestNames,
+      learningLens:selected?.label||"emerging",
       interestLine,
       nameHashShort: c.name ? "(will compute)" : "(set identity first)",
     };

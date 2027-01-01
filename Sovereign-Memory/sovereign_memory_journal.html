@@ -1232,20 +1232,26 @@ const PRACTICE = {
     }
   },
   sha3_compare: {
-    title:"SHA-256 vs SHA-512 side by side",
+    title:"SHA-3-512 — native capability check",
     render(){ return `
       <input id="px-input" placeholder="Type a phrase" value="${escape(App.ctx().lastMemoryText.slice(0,60)||"the truth lasts")}"/>
-      <div class="visual" id="px-out">…</div>
-      <p class="muted">SHA-2 and SHA-3 produce completely different fingerprints for the same input — two independent guarantees of integrity.</p>
+      <div class="visual" id="px-out">Checking local SHA3-512 support…</div>
+      <p class="muted">Runs SHA3-512 only if the local platform exposes it. It never substitutes SHA-512 or SHA-256.</p>
     `;},
-    bind(){
-      const i = $("#px-input"), o = $("#px-out");
-      const run = async ()=>{
-        const a = buf2hex(await sha256(i.value || " "));
-        const b = buf2hex(await sha512(i.value || " "));
-        o.textContent = `SHA-256 (32 bytes):\n${a}\n\nSHA-512 (64 bytes):\n${b}`;
+    async bind(){
+      const i=$("#px-input"),o=$("#px-out"); let generation=0;
+      const run=async()=>{
+        const current=++generation;
+        try{
+          const digest=await subtle.digest("SHA3-512",te.encode(i.value||" "));
+          if(current!==generation)return;
+          o.textContent=`SHA3-512 (64 bytes) · LOCAL EXECUTION\\n${buf2hex(digest)}`;
+        }catch(e){
+          if(current!==generation)return;
+          o.textContent="UNAVAILABLE · This runtime does not expose SHA3-512 through WebCrypto. No substitute algorithm was run. A verified bundled SHA-3 provider is required for offline execution.";
+        }
       };
-      i.addEventListener("input", run); run();
+      i.addEventListener("input",run); await run();
     }
   },
   blake3_concept: {
@@ -1281,16 +1287,17 @@ const PRACTICE = {
       const o=$("#px-out"); const pw=$("#px-pw").value; const iter=+$("#px-iter").value;
       o.textContent="Deriving…";
       const t0=performance.now();
-      const salt = await sha256(pw); // stable salt for demo
-      const key = await pbkdf2(pw, new Uint8Array(salt), iter);
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const key = await pbkdf2(pw, salt, iter);
+      const fingerprint = buf2hex(await sha256(key));
       const dt = (performance.now()-t0).toFixed(1);
-      o.textContent = `Derived in ${dt} ms with ${iter.toLocaleString()} iterations:\n${buf2hex(key)}`;
+      o.textContent = `PBKDF2-HMAC-SHA-256 executed locally in ${dt} ms with ${iter.toLocaleString()} iterations.\\nRandom salt: ${buf2hex(salt)}\\nDerived-key fingerprint (not the key): ${fingerprint}\\n\\nThis is PBKDF2, not Argon2.`;
     }
   },
   argon_concept: {
     title:"Memory-hard derivation — concept",
     render(){ return `
-      <p>WebCrypto doesn't ship Argon2 yet, but the principle is the same: spend <b>memory</b> on top of CPU time. Below we use PBKDF2 with rising iterations to show the time/cost curve.</p>
+      <p><b>STATUS: ARGON2 NOT EXECUTED.</b> This benchmark runs PBKDF2-HMAC-SHA-256 only, with increasing iteration counts. It demonstrates a CPU-cost curve; it does not demonstrate Argon2's memory-hard behavior and must not be treated as an Argon2 benchmark.</p>
       <button onclick="PRACTICE.argon_concept.go()" class="primary">Run cost benchmark</button>
       <div class="visual" id="px-out">…</div>
     `;},
@@ -1317,14 +1324,14 @@ const PRACTICE = {
     async go(){
       const o=$("#px-out");
       const master = crypto.getRandomValues(new Uint8Array(32));
-      const salt = te.encode("sovereign-memory-demo");
+      const salt = crypto.getRandomValues(new Uint8Array(16));
       const labels = ["encrypt-outgoing","authenticate-outgoing","encrypt-incoming","authenticate-incoming"];
-      const out = [`MASTER:\n${buf2hex(master)}\n`];
+      const out = ["HKDF-SHA-256 · local execution",`Salt fingerprint: ${buf2hex(await sha256(salt)).slice(0,32)}`];
       for(const label of labels){
         const k = await hkdf(master, salt, label);
-        out.push(`${label}:\n${buf2hex(k)}\n`);
+        out.push(`${label} key fingerprint: ${buf2hex(await sha256(k)).slice(0,32)}`);
       }
-      o.textContent = out.join("\n");
+      o.textContent = out.join("\n") + "\nRaw master and derived key bytes are not displayed.";
     }
   },
   x25519_demo: {
@@ -1343,7 +1350,8 @@ const PRACTICE = {
         const sA = await x25519Derive(A.priv, B.pub);
         const sB = await x25519Derive(B.priv, A.pub);
         const match = buf2hex(sA)===buf2hex(sB);
-        o.textContent = `Alice derived: ${buf2hex(sA).slice(0,40)}…\nBob   derived: ${buf2hex(sB).slice(0,40)}…\n\nMATCH: ${match ? "✅ identical secret, never sent across the wire" : "❌ failed"}`;
+        const fpA=buf2hex(await sha256(sA)),fpB=buf2hex(await sha256(sB));
+        o.textContent = `Alice shared-secret fingerprint: ${fpA}\nBob shared-secret fingerprint:   ${fpB}\n\nMATCH: ${match ? "PASS · both sides derived the same secret" : "FAIL"}\n\nThe secret itself is not displayed. This demo does not authenticate the peer; production protocols need authenticated key exchange.`;
       }catch(e){
         o.textContent = `X25519 not available in this browser yet.\nError: ${e.message}`;
       }
@@ -1388,7 +1396,7 @@ const PRACTICE = {
   chacha_concept: {
     title:"Stream cipher mental model",
     render(){ return `
-      <p>ChaCha20 isn't in WebCrypto, but the model is simple: XOR with a keystream. Here we generate a fake keystream and XOR your text to show the symmetry.</p>
+      <p><b>EDUCATIONAL SIMULATION ONLY.</b> This activity generates random bytes and demonstrates XOR symmetry. It does not implement ChaCha20, does not provide authenticated encryption, and must not be used to protect data.</p>
       <input id="px-msg" value="hello"/>
       <button onclick="PRACTICE.chacha_concept.go()" class="primary">Encrypt & decrypt</button>
       <div class="visual" id="px-out">…</div>
@@ -1469,14 +1477,15 @@ ${packet.ct}`;
   webauthn_demo: {
     title:"Create a real passkey on this device",
     render(){ return `
-      <p>This will prompt your device's biometric (Face ID, Touch ID, Windows Hello, security key) to create a real WebAuthn credential. Stays on your device only.</p>
+      <p>This attempts real WebAuthn credential creation using the current origin's relying-party context. It requires a secure context (HTTPS or eligible localhost), a supported authenticator, and user consent. Its challenge is generated locally, so this is a credential-creation demonstration—not a complete account registration or login flow. A relying party must issue and verify a challenge and store the public credential.</p>
       <button onclick="PRACTICE.webauthn_demo.go()" class="primary">Create passkey now</button>
       <div class="visual" id="px-out">…</div>
     `;},
     bind(){},
     async go(){
       const o=$("#px-out");
-      if(!window.PublicKeyCredential){ o.textContent="WebAuthn not supported in this browser."; return; }
+      if(!window.isSecureContext){ o.textContent="UNAVAILABLE · WebAuthn requires a secure context (HTTPS or eligible localhost)."; return; }
+      if(!window.PublicKeyCredential || !navigator.credentials){ o.textContent="UNAVAILABLE · WebAuthn is not exposed by this runtime."; return; }
       try{
         const challenge = crypto.getRandomValues(new Uint8Array(32));
         const userId = crypto.getRandomValues(new Uint8Array(16));
@@ -1521,10 +1530,11 @@ const sig = await crypto.subtle.sign({name:"ML-DSA-65"}, kp.privateKey, message)
     bind(){}
   },
   falcon_concept: {
-    title:"Falcon — compact quantum signatures",
+    title:"Falcon / FN-DSA status — implementation honesty",
     render(){ return `
-      <p>Falcon's smaller signatures (~666 bytes) make it attractive for embedded devices, blockchains, and constrained certificates.</p>
-      <p>The <b>Falcon tree</b> structure inside its key generation mirrors a family tree — root key at top, leaves at bottom — making it conceptually elegant for generational signing schemes.</p>
+      <p><b>STATUS: NOT IMPLEMENTED IN THIS JOURNAL BUILD.</b> This activity does not generate Falcon or FN-DSA signatures.</p>
+      <p>Falcon is the historical Round 3 submission. FN-DSA is its Falcon-derived standardization effort. A genuine activity requires a vetted implementation matching the applicable FIPS 206 procedure and passing known-answer, negative, and interoperability tests.</p>
+      <p>A Falcon Round 3 library must be labeled Falcon, not FN-DSA. No signature or conformance claim is made here.</p>
     `;},
     bind(){}
   },
@@ -1619,6 +1629,14 @@ const App = {
   ctx(){
     const id = S.identity;
     const last = S.memories[S.memories.length-1];
+    const counts = new Map();
+    for(const memory of S.memories){
+      for(const tag of (Array.isArray(memory.tags)?memory.tags:[])){
+        const value=String(tag||"").trim();
+        if(value) counts.set(value,(counts.get(value)||0)+1);
+      }
+    }
+    const interests=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,6).map(([tag,count])=>({tag,count}));
     return {
       name: id?.name || "",
       handle: id?.handle || "",
@@ -1627,6 +1645,8 @@ const App = {
       heirName: S.lineage[0]?.name || "",
       userPubFingerprint: id?.fingerprint || "",
       merkleRoot: S._cachedRoot || null,
+      interests,
+      learningProfileVersion: 1,
     };
   },
 
@@ -2101,6 +2121,7 @@ const App = {
       <div class="step-label">${t.family} · ${t.name}</div>
       <h2>${t.emoji} ${this.RUNG_LABELS[rung]}</h2>
       <div class="stepper">${stepperHtml}</div>
+      ${ctx.interestLine ? `<p class="muted" style="border-left:2px solid var(--accent);padding:8px 10px">${escape(ctx.interestLine)}</p>` : ""}
       ${body}
       <div class="row" style="justify-content:space-between;margin-top:20px;gap:6px">
         <button onclick="App.prevRung()" ${isFirst?"disabled":""}>← Back</button>
@@ -2122,9 +2143,14 @@ const App = {
 
   ctxForTopic(t){
     const c = this.ctx();
-    // Add per-topic enriched values
+    const interestNames=c.interests.map(x=>x.tag);
+    const interestLine=interestNames.length
+      ? "Your journal's saved interests: "+interestNames.join(", ")+". This lesson should use examples and analogies connected to those interests."
+      : "Your learning profile is still forming. Add memories and tags to let the journal adapt examples to your interests.";
     return {
       ...c,
+      interestNames,
+      interestLine,
       nameHashShort: c.name ? "(will compute)" : "(set identity first)",
     };
   },

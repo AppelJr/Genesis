@@ -85,6 +85,24 @@ def test_valid_constraints_allow():
     assert d.route == "devassist420"
 
 
+
+def test_nested_router_shim_reexports_canonical_root():
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    shim_path = Path(__file__).with_name("decide_route.py")
+    module_name = "_genesis_nested_router_test"
+    spec = importlib.util.spec_from_file_location(module_name, shim_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+
+    assert module.decide_route is decide_route
+    decision = module.decide_route("e1", "force delete", "repo", VALID, now=NOW)
+    assert decision.route == "human"
+
 def test_malformed_envelope_id():
     d = route("", "run", "t", VALID)
     assert d.route == "deny"

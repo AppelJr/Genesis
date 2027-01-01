@@ -209,10 +209,6 @@
       "role": "per_invocation_provider_usage_and_cost_accounting_blake3_application_chain_separate_from_scar"
     }
   ],
-    "ulpa_blake3_application_chain_verified",
-    "yaml_yml_sha256_file_check_scope_verified",
-    "legacy_ulpa_sha256_read_verify_only"
-  ],
   "hash_policy_id": "SOV-CRYPTO-HASH-BOUNDARY/1.0.0",
   "hash_profiles": {
     "genesis_task_envelope": "BLAKE3-512",
@@ -262,11 +258,4 @@
     "risk_engine_target": "Genesis v3 target is passed unchanged as RiskAssessmentRequest.target_id and owner-approval target binding",
     "risk_engine_digest": "Genesis v3 BLAKE3-512 digest is passed unchanged as RiskAssessmentRequest.request_digest"
   }
-  "supporting_repositories": [
-    {
-      "repo": "Sovereignty-0ne/AI-SI-Universal-Loss-Prevention-Audit",
-      "baseline_branch": "main",
-      "role": "per-invocation provider usage and financial accounting; BLAKE3-256 application chains; no SHA-256 chain appends"
-    }
-  ]
 }
